@@ -26,13 +26,11 @@ from config import (
     EMERGENCY_STOP_EXIT_CODE,
     PLAGUELANDS_DIFFICULTY_CHOICES,
     PLAGUELANDS_INTENSITY_CHOICES,
-    SYNTHESIS_CAP_GRADES,
     get_base_dir,
     get_config,
     get_emergency_hotkey,
     get_plaguelands_difficulty,
     get_plaguelands_intensity,
-    get_synthesis_cap_grade,
 )
 from debug_files import (
     clear_generated_debug_files,
@@ -225,7 +223,6 @@ class RoutePlannerApp:
         self.auto_synthesis_var = tk.BooleanVar(
             value=config_bool_value("auto_synthesis_enabled", False)
         )
-        self.synthesis_cap_var = tk.StringVar(value=get_synthesis_cap_grade().title())
         self.plaguelands_var = tk.BooleanVar(
             value=config_bool_value("plaguelands_enabled", False)
         )
@@ -401,36 +398,23 @@ class RoutePlannerApp:
         self.boss_runs_entry.grid(row=0, column=2, sticky="w")
         self.update_boss_run_count_state()
 
+        # The game's own Auto Fill settings decide what the Cube combines.
         tk.Checkbutton(
             options,
             text="Cube synthesis when the inventory is full",
             variable=self.auto_synthesis_var,
-            command=self.update_synthesis_cap_state,
-        ).grid(row=len(option_columns[0]) + 1, column=0, sticky="w", padx=(0, 12), pady=2)
+        ).grid(row=len(option_columns[1]), column=1, sticky="w", padx=(0, 12), pady=2)
 
-        # Its grade cap sits beside it, in the right column's free row.
-        synthesis_options = tk.Frame(options)
-        synthesis_options.grid(row=len(option_columns[0]) + 1, column=1, sticky="w", pady=2)
-        tk.Label(synthesis_options, text="Synthesize up to:").grid(row=0, column=0, sticky="w", padx=(4, 4))
-        self.synthesis_cap_menu = tk.OptionMenu(
-            synthesis_options,
-            self.synthesis_cap_var,
-            *[grade.title() for grade in SYNTHESIS_CAP_GRADES],
-        )
-        self.synthesis_cap_menu.configure(width=9, pady=0, highlightthickness=0)
-        self.synthesis_cap_menu.grid(row=0, column=1, sticky="w")
-        self.update_synthesis_cap_state()
-
-        # Plaguelands on the row under it, with its difficulty and Plague Intensity beside it.
+        # Plaguelands on the row under them, with its difficulty and Plague Intensity beside it.
         tk.Checkbutton(
             options,
             text="Plaguelands when Contamination is over half",
             variable=self.plaguelands_var,
             command=self.update_plaguelands_options_state,
-        ).grid(row=len(option_columns[0]) + 2, column=0, sticky="w", padx=(0, 12), pady=2)
+        ).grid(row=len(option_columns[0]) + 1, column=0, sticky="w", padx=(0, 12), pady=2)
 
         plaguelands_options = tk.Frame(options)
-        plaguelands_options.grid(row=len(option_columns[0]) + 2, column=1, sticky="w", pady=2)
+        plaguelands_options.grid(row=len(option_columns[0]) + 1, column=1, sticky="w", pady=2)
         tk.Label(plaguelands_options, text="Difficulty:").grid(row=0, column=0, sticky="w", padx=(4, 2))
         self.plaguelands_difficulty_menu = tk.OptionMenu(
             plaguelands_options,
@@ -721,10 +705,6 @@ class RoutePlannerApp:
             self.cleanup_after_clean_stop(process_exit_code=None, closing=False)
             self.status_var.set("Emergency stop executed: bot stopped.")
 
-    def update_synthesis_cap_state(self):
-        # The grade cap only matters while Cube synthesis is on.
-        self.synthesis_cap_menu.configure(state="normal" if self.auto_synthesis_var.get() else "disabled")
-
     def update_plaguelands_options_state(self):
         # The difficulty and Plague Intensity only matter while Plaguelands is on.
         state = "normal" if self.plaguelands_var.get() else "disabled"
@@ -772,7 +752,6 @@ class RoutePlannerApp:
         config["use_soulstones_for_act_bosses"] = bool(self.use_soulstones_var.get())
         config["act_boss_use_all_soulstones"] = bool(self.boss_use_all_var.get())
         config["auto_synthesis_enabled"] = bool(self.auto_synthesis_var.get())
-        config["auto_synthesis_up_to_grade"] = get_synthesis_cap_grade(self.synthesis_cap_var.get())
         config["plaguelands_enabled"] = bool(self.plaguelands_var.get())
         config["plaguelands_difficulty"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
         config["plaguelands_intensity"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
@@ -975,7 +954,6 @@ class RoutePlannerApp:
             env["MAATBH_ACT_BOSS_USE_ALL"] = "1" if self.boss_use_all_var.get() else "0"
             env["MAATBH_ACT_BOSS_MAX_ATTEMPTS"] = self.boss_runs_var.get().strip()
             env["MAATBH_AUTO_SYNTHESIS"] = "1" if self.auto_synthesis_var.get() else "0"
-            env["MAATBH_AUTO_SYNTHESIS_UP_TO"] = get_synthesis_cap_grade(self.synthesis_cap_var.get())
             env["MAATBH_PLAGUELANDS"] = "1" if self.plaguelands_var.get() else "0"
             env["MAATBH_PLAGUELANDS_DIFFICULTY"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
             env["MAATBH_PLAGUELANDS_INTENSITY"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
@@ -997,9 +975,6 @@ class RoutePlannerApp:
             )
             self.write_bot_console_log(
                 f"=== Cube synthesis when the inventory is full: {'on' if self.auto_synthesis_var.get() else 'off'} ===\n"
-            )
-            self.write_bot_console_log(
-                f"=== Synthesize up to: {get_synthesis_cap_grade(self.synthesis_cap_var.get()).title()} ===\n"
             )
             self.write_bot_console_log(
                 f"=== Plaguelands when Contamination is over half: {'on' if self.plaguelands_var.get() else 'off'} ===\n"

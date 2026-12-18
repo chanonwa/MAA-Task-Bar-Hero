@@ -34,7 +34,7 @@ If 15 minutes pass without a clear, it leaves and doesn't enter again until you 
 
 ## Before you start
 
-* Set the game language to **English** and the game zoom to **1x / 100%**.
+* Set the game language to **English** and the game zoom to **1x / 100%**. The bot is set up for the game's Ver 1.4.0 screens (December 2026).
 * Keep the STASH, HERO, and PORTAL windows open, with the HERO panel on its **Inventory** tab. If you hide the panels with the button on the battle bar, or close STASH or PORTAL, the bot opens them again.
 * The bot uses your real mouse, so don't use the mouse while it runs. Press **Ctrl + Shift + F12** to stop it.
 
@@ -48,7 +48,7 @@ If 15 minutes pass without a clear, it leaves and doesn't enter again until you 
 
 **The bot can't find a stage.** Check the zoom is 1x and the PORTAL window is open. A stage marked `[Unavailable]` is missing its template in `templates/levels/`.
 
-**Cube synthesis doesn't run.** It runs only when the backpack's 21 visible slots are still full after stashing and *Cube synthesis when the inventory is full* is ticked. After a run that combined nothing, it waits 10 minutes before trying again. It combines Lv.80~90 gear and materials only, so gear from low stages stays in your stash until you clear it. Items at or above the *Synthesize up to* grade are locked first and never combined, and neither are soulstones. To protect any other item, lock it yourself with ALT + left click; the bot keeps those locks.
+**Cube synthesis doesn't run.** It runs only when the backpack's 21 visible slots are still full after stashing and *Cube synthesis when the inventory is full* is ticked. After a run that combined nothing, it waits 10 minutes before trying again. It presses the game's Auto Fill for Equipment, Materials and Accessories, so the Cube's own settings decide what gets combined: the level range and its Lv toggle, and the grades ticked in the Auto Fill settings (the gear button). The bot doesn't lock or unlock items. The game leaves locked items and soulstones out of Auto Fill, so lock anything you want to keep with ALT + left click.
 
 **The stash order changed after a synthesis.** That's the bot sorting it: it takes everything into the backpack, sorts it, and stashes it back from tab 1, so the best grades end up first.
 

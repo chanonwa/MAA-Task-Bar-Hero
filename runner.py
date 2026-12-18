@@ -114,7 +114,6 @@ from config import (
     get_emergency_hotkey,
     get_plaguelands_difficulty,
     get_plaguelands_intensity,
-    get_synthesis_cap_grade,
     get_effective_thresholds,
     get_recognition_mode,
     get_threshold,
@@ -605,27 +604,24 @@ BACKPACK_SCROLL_TO_TOP_NOTCHES = 25
 
 # Auto synthesis in the Cube, run when the inventory (backpack) is full.
 AUTO_SYNTHESIS_ENABLED = env_flag("MAATBH_AUTO_SYNTHESIS", config_bool("auto_synthesis_enabled", False))
+# Each is synthesized with the game's Auto Fill, so its level range, its Lv toggle and the grades
+# ticked in its Auto Fill settings (Ver 1.4.0) decide what gets combined; the bot sets none of them.
 AUTO_SYNTHESIS_CATEGORIES = ("equipment", "materials", "accessories")
-# The Cube's level range and Fixed Level only apply to equipment and accessories; with
-# materials selected they are greyed out.
-LEVEL_RANGE_CATEGORIES = ("equipment", "accessories")
 # Each category is synthesized until Auto Fill can't make a full set; this is only a safety stop.
 AUTO_SYNTHESIS_MAX_ROUNDS = 100
 # After a Cube run that synthesized nothing, wait this long before opening the Cube again,
 # so a full inventory with nothing to combine doesn't cost a Cube run after every stash pass.
 AUTO_SYNTHESIS_RETRY_MINUTES = config_non_negative_float("auto_synthesis_retry_minutes", 10)
 last_empty_synthesis_at = None
-# "Synthesize up to" grade: results reach at most this grade, and items of this grade or
-# higher are locked so Auto Fill skips them, and are never synthesized.
-LOCKED_FROM_GRADE = get_synthesis_cap_grade(os.environ.get("MAATBH_AUTO_SYNTHESIS_UP_TO"))
 CUBE_TITLE_TEMPLATE_PATH = "templates/general/cube_title.png"
 CUBE_MODE_SYNTHESIS_TEMPLATE_PATH = "templates/general/cube_mode_synthesis.png"
-CUBE_LEVEL_80_90_TEMPLATE_PATH = "templates/general/cube_level_80_90.png"
 CUBE_FILL_ICON_TEMPLATE_PATHS = {
     "equipment": "templates/general/cube_fill_equipment.png",
     "materials": "templates/general/cube_fill_materials.png",
     "accessories": "templates/general/cube_fill_accessories.png",
 }
+# Since Ver 1.4.0 including stash items is a toggle that shows a chest beside the bag while on.
+CUBE_INCLUDE_STASH_ON_TEMPLATE_PATH = "templates/general/cube_include_stash_on.png"
 ITEM_LOCK_BADGE_TEMPLATE_PATH = "templates/general/item_lock_badge.png"
 ITEM_LOCK_BADGE_MASK_PATH = "templates/general/item_lock_badge_mask.png"
 CUBE_MATCH_THRESHOLD = 0.9
@@ -639,8 +635,6 @@ BUTTON_MATCH_THRESHOLD = 0.9
 CUBE_OFFSETS = {
     "mode_dropdown": (-58, 43),
     "mode_synthesis": (-53, 69),
-    "level_dropdown": (80, 43),
-    "level_80_90": (83, 281),
     "auto_fill": (-63, 266),
     "auto_fill_menu": (3, 266),
     "auto_fill_icon": (-101, 267),
@@ -649,15 +643,15 @@ CUBE_OFFSETS = {
     "equipment": (-51, 298),
     "materials": (-51, 325),
     "accessories": (-51, 351),
-    "include_stash_box": (-103, 302),
-    "fixed_level_box": (39, 302),
+    "include_stash_toggle": (-93, 302),
 }
 CUBE_GRID_COLUMNS = (-42, -2, 39)
 CUBE_GRID_ROWS = (127, 168, 208)
 # A synthesis result appears in the middle cell of the 3x3 grid.
 CUBE_RESULT_CELL = 4
 # Round buttons in the HERO panel that switch the right-hand panel, relative to the HERO title.
-HERO_PANEL_BUTTON_OFFSETS = {"stash": (-114, 376), "cube": (58, 376), "portal": (113, 376)}
+# Ver 1.4.0 added a Village button between the Cube and the PORTAL, which moved them all.
+HERO_PANEL_BUTTON_OFFSETS = {"stash": (-122, 376), "cube": (25, 376), "portal": (123, 376)}
 # The button at the right end of the battle bar hides every panel; its arrow points up while they are hidden.
 PANELS_HIDDEN_BUTTON_TEMPLATE_PATH = "templates/general/panels_hidden_button.png"
 PANELS_HIDDEN_BUTTON_MATCH_THRESHOLD = 0.9
@@ -708,7 +702,8 @@ PLAGUELANDS_LABEL_TEMPLATE_PATH = "templates/general/plaguelands_contamination.p
 PLAGUELANDS_BLUE_CHEST_TEMPLATE_PATH = "templates/general/chest_plaguelands_blue.png"
 PLAGUELANDS_COMMON_CHEST_TEMPLATE_PATH = "templates/general/chest_plaguelands_common.png"
 PLAGUELANDS_MATCH_THRESHOLD = 0.85
-PLAGUELANDS_TAB_OFFSET_FROM_DROPDOWN = (96, 36)
+# Since Ver 1.4.0 the tab is an icon, with the Dungeon tab after it.
+PLAGUELANDS_TAB_OFFSET_FROM_DROPDOWN = (68, 36)
 # Relative to the "Contamination" label, which only shows on the Plaguelands tab.
 # The Plague Intensity arrows: (click point, region to read).
 PLAGUELANDS_INTENSITY_ARROWS = {
@@ -1533,7 +1528,6 @@ def log_recognition_profile_startup():
         f"act_boss_max_attempts={ACT_BOSS_MAX_ATTEMPTS} | "
         f"act_boss_use_all_soulstones={ACT_BOSS_USE_ALL_SOULSTONES} | "
         f"auto_synthesis_enabled={AUTO_SYNTHESIS_ENABLED} | "
-        f"auto_synthesis_up_to={LOCKED_FROM_GRADE} | "
         f"non_blue_box_click_cooldown={NON_BLUE_BOX_CLICK_COOLDOWN_SECONDS:.2f}s | "
         f"recover_orphan_blue_chest_before_boss={RECOVER_ORPHAN_BLUE_CHEST_BEFORE_BOSS} | "
         f"orphan_blue_chest_confirm_cycles={ORPHAN_BLUE_CHEST_CONFIRM_CYCLES} | "
@@ -1600,7 +1594,7 @@ def get_startup_template_specs():
     for name, path in (
         ("cube_title", CUBE_TITLE_TEMPLATE_PATH),
         ("cube_mode_synthesis", CUBE_MODE_SYNTHESIS_TEMPLATE_PATH),
-        ("cube_level_80_90", CUBE_LEVEL_80_90_TEMPLATE_PATH),
+        ("cube_include_stash_on", CUBE_INCLUDE_STASH_ON_TEMPLATE_PATH),
         ("item_lock_badge", ITEM_LOCK_BADGE_TEMPLATE_PATH),
         ("item_lock_badge_mask", ITEM_LOCK_BADGE_MASK_PATH),
         ("stash_take_all", STASH_TAKE_ALL_TEMPLATE_PATH),
@@ -2359,7 +2353,6 @@ def stats_run_start():
             "use_all_soulstones": ACT_BOSS_USE_ALL_SOULSTONES,
             "boss_runs_per_chest": ACT_BOSS_MAX_ATTEMPTS,
             "cube": AUTO_SYNTHESIS_ENABLED,
-            "cube_up_to": LOCKED_FROM_GRADE,
             "stack_stash": STACK_STASH_AFTER_TRANSFER,
             "plaguelands": PLAGUELANDS_ENABLED,
             "plaguelands_difficulty": PLAGUELANDS_DIFFICULTY,
@@ -3487,11 +3480,6 @@ def run_stash_stack_pass(template, context, press_stash_all=True):
             else:
                 completed = False
 
-            if AUTO_SYNTHESIS_ENABLED:
-                # Lock protected loot as it is stashed, so the Cube's Auto Fill never takes it
-                # and a synthesis run doesn't have to visit every tab first.
-                set_protected_items_locked(stash_name, stash_grid_centers, True)
-
             # Stash All stops short of a full tab only when it has nothing left to move.
             tab_items[stash_name] = count_items(capture_window(GAME_HWND), stash_grid_centers)
             tab_full = tab_items[stash_name] >= STORAGE_GRID_ROWS * STORAGE_GRID_COLS
@@ -4268,12 +4256,8 @@ def item_grade(screenshot, center):
     return str(grades[counts.argmax()])
 
 
-def grade_is_protected(grade):
-    return grade is not None and ITEM_GRADES.index(grade) >= ITEM_GRADES.index(LOCKED_FROM_GRADE)
-
-
 def item_is_locked(screenshot, center):
-    """True when the slot shows the padlock badge (top-right corner)."""
+    """True when the slot shows the padlock badge (top-right corner); the player locks items with ALT + click."""
     x, y = center
     region = crop(screenshot, (x - 4, y - 20, x + 22, y + 2))
 
@@ -4297,61 +4281,6 @@ def backpack_is_full(screenshot):
 
 def count_items(screenshot, find_centers):
     return sum(item_grade(screenshot, c) is not None for c in find_centers(screenshot))
-
-
-def set_protected_items_locked(location, find_centers, lock):
-    """
-    ALT+click every item of LOCKED_FROM_GRADE or higher in one grid whose lock state
-    differs from `lock`. Locked items are skipped by Cube Auto Fill. Soulstones are
-    left alone (a locked one may not be usable).
-    """
-    screenshot = capture_window(GAME_HWND)
-    icon_templates = load_soulstone_icon_templates()
-    targets = [
-        center for center in find_centers(screenshot)
-        if grade_is_protected(item_grade(screenshot, center))
-        and item_is_locked(screenshot, center) != lock
-        and not slot_has_soulstone(screenshot, center, icon_templates)
-    ]
-    action = "lock" if lock else "unlock"
-    pending = targets
-
-    # The targets come from one screenshot, so the clicks go back to back; one rest at the
-    # end closes the last tooltip before the check. A missed click is retried once.
-    for _attempt in (1, 2):
-        if not pending:
-            break
-
-        for center in pending:
-            input_controller.alt_click_window_point(GAME_HWND, center[0], center[1], label=f"{action}_item:{location}")
-
-        input_controller.rest_mouse(GAME_HWND, reason=f"{action}_items_done:{location}")
-        clicked = pending
-        _all_done, screenshot = wait_for_screen(
-            lambda s: all(item_is_locked(s, c) == lock for c in clicked), 0.5
-        )
-        pending = [c for c in clicked if item_is_locked(screenshot, c) != lock]
-
-    if targets:
-        write_log(
-            f"{action.title()}ed items | location={location} | done={len(targets) - len(pending)} | "
-            f"failed={pending or 'none'}"
-        )
-
-    return len(targets)
-
-
-def for_each_stash_tab(action):
-    """Open stash tabs 1-4 in turn and run action(stash_name) on each."""
-    for stash_name in get_stash_stack_pages():
-        if click_stash_page_tab(GAME_HWND, capture_window(GAME_HWND), stash_name):
-            action(stash_name)
-
-
-def set_all_protected_items_locked(lock):
-    """Lock (or unlock) the protected items on stash tabs 1-4 and in the backpack."""
-    for_each_stash_tab(lambda stash_name: set_protected_items_locked(stash_name, stash_grid_centers, lock))
-    set_protected_items_locked("backpack", backpack_grid_centers, lock)
 
 
 def click_button(template_path, label):
@@ -4393,22 +4322,20 @@ def sort_stash_tab(stash_name):
 def tidy_stash_after_synthesis():
     """
     After a synthesis, sort the stash as a whole:
-    1. on each of stash tabs 1-4, unlock the protected items and Take All into the backpack
-       (it holds 104 items, far more than the 21 slots it shows);
+    1. on each of stash tabs 1-4, Take All into the backpack (it holds 104 items, far more
+       than the 21 slots it shows);
     2. sort the backpack, which also packs its items at the top, and Stash All onto the next
-       tab, locking the protected grades there; repeat until the backpack's top is empty.
-    Locks below the protected grades are the player's own and stay. Empty tabs get no Take
-    All, and once the backpack is full the remaining tabs are left as they are.
+       tab; repeat until the backpack's top is empty.
+    Take All leaves the player's locked items where they are. Empty tabs get no Take All, and
+    once the backpack is full the remaining tabs are left as they are.
     """
-    write_log("Tidying the stash after Cube synthesis: take all, sort the backpack, stash and lock again")
+    write_log("Tidying the stash after Cube synthesis: take all, sort the backpack, stash again")
     pages = get_stash_stack_pages()
-    # Tabs Take All couldn't empty because the backpack was full (their protected items
-    # are unlocked now), and tabs left alone after that.
+    # Tabs Take All couldn't empty because the backpack was full, and tabs left alone after that.
     unsorted_tabs = set()
     untouched_tabs = set()
     backpack_full = False
     scroll_backpack_to_top()
-    set_protected_items_locked("backpack", backpack_grid_centers, False)
 
     for stash_name in pages:
         if backpack_full:
@@ -4423,8 +4350,6 @@ def tidy_stash_after_synthesis():
 
         if before == 0:
             continue
-
-        set_protected_items_locked(stash_name, stash_grid_centers, False)
 
         if click_button(STASH_TAKE_ALL_TEMPLATE_PATH, f"stash_take_all:{stash_name}"):
             screenshot = wait_for_items_to_move(stash_grid_centers, before)
@@ -4446,7 +4371,7 @@ def tidy_stash_after_synthesis():
             backpack_has_items = count_items(capture_window(GAME_HWND), backpack_grid_centers) > 0
             write_log(f"Tidy | backpack sorted before {stash_name} | items_left={backpack_has_items}")
 
-        # Once the backpack is empty, only tabs whose items were unlocked still need a visit.
+        # Once the backpack is empty, only tabs Take All couldn't empty still need a visit.
         if not backpack_has_items and stash_name not in unsorted_tabs:
             continue
 
@@ -4466,13 +4391,10 @@ def tidy_stash_after_synthesis():
             # The backpack filled up before this tab emptied; sort it on its own.
             sort_stash_tab(stash_name)
 
-        set_protected_items_locked(stash_name, stash_grid_centers, True)
-
     if backpack_has_items:
-        # Every tab is full; pack what is left at the top so its protected items get locked.
+        # Every tab is full: pack what is left at the top for the full-inventory check.
         sort_backpack()
 
-    set_protected_items_locked("backpack", backpack_grid_centers, True)
     forget_soulstone_slots("the tidy moved every item")
 
 
@@ -4599,15 +4521,8 @@ def cube_shows(screenshot, cube, template_path, near):
     return match_template(region, template)["confidence"] >= CUBE_MATCH_THRESHOLD
 
 
-def cube_box_ticked(screenshot, cube, name):
-    x, y = cube_point(cube, name)
-    box = crop(screenshot, (x - 9, y - 9, x + 9, y + 9))
-
-    if box is None:
-        return False
-
-    b, g, r = box[..., 0].astype(int), box[..., 1].astype(int), box[..., 2].astype(int)
-    return int(((g > 150) & (g - r > 60) & (g - b > 60)).sum()) > 12
+def cube_includes_stash(screenshot, cube):
+    return cube_shows(screenshot, cube, CUBE_INCLUDE_STASH_ON_TEMPLATE_PATH, "include_stash_toggle")
 
 
 def wait_for_cube_label(cube, template_path, near, timeout=2.0):
@@ -4632,24 +4547,25 @@ def choose_cube_option(cube, label_path, dropdown, option):
     return shown
 
 
-def tick_cube_box(cube, box):
-    if cube_box_ticked(capture_window(GAME_HWND), cube, box):
+def include_stash_in_cube(cube):
+    """Loot is stashed, so Auto Fill has to take from the stash too."""
+    if cube_includes_stash(capture_window(GAME_HWND), cube):
         return True
 
-    cube_click(cube, box)
+    cube_click(cube, "include_stash_toggle")
 
-    if not wait_for_screen(lambda s: cube_box_ticked(s, cube, box), 1.0)[0]:
-        write_log(f"Cube setup failed | could not tick {box}")
+    if not wait_for_screen(lambda s: cube_includes_stash(s, cube), 1.0)[0]:
+        write_log("Cube setup failed | could not include stash items")
         return False
 
     return True
 
 
 def prepare_cube(cube):
-    """Synthesis mode with Include Stash Items ticked."""
+    """Synthesis mode with stash items included."""
     return choose_cube_option(
         cube, CUBE_MODE_SYNTHESIS_TEMPLATE_PATH, "mode_dropdown", "mode_synthesis"
-    ) and tick_cube_box(cube, "include_stash_box")
+    ) and include_stash_in_cube(cube)
 
 
 def cube_grid_centers(cube):
@@ -4718,18 +4634,11 @@ def select_cube_category(cube, category):
 
 def synthesize_category(cube, category):
     """
-    Auto Fill one category and synthesize while it fills 9 items of one grade below
-    LOCKED_FROM_GRADE. Anything else is returned to the inventory unsynthesized.
+    Auto Fill one category and synthesize while it fills 9 items of one grade. What Auto Fill
+    takes is up to the game's settings. Anything else is returned to the inventory.
     """
     if not select_cube_category(cube, category):
         write_log(f"Cube synthesis skipped: Auto Fill category not selected | category={category}")
-        return 0
-
-    # The level range and Fixed Level are greyed out for materials.
-    if category in LEVEL_RANGE_CATEGORIES and not (
-        choose_cube_option(cube, CUBE_LEVEL_80_90_TEMPLATE_PATH, "level_dropdown", "level_80_90")
-        and tick_cube_box(cube, "fixed_level_box")
-    ):
         return 0
 
     synthesized = 0
@@ -4739,9 +4648,9 @@ def synthesize_category(cube, category):
         # A full grid counts as soon as it holds still; a short fill is read at the timeout.
         _full, grid, screenshot = wait_for_cube_grid(cube, grid_full_and_steady, 1.0)
         filled = [grade for grade in grid if grade]
-        synthesizable = len(filled) == 9 and len(set(filled)) == 1 and not grade_is_protected(filled[0])
+        synthesizable = len(filled) == 9 and len(set(filled)) == 1
 
-        # Soulstones are never locked (boss runs need them), so Auto Fill may pull one in.
+        # The game keeps soulstones out of Auto Fill; boss runs need them, so check anyway.
         if synthesizable and cube_grid_has_soulstone(screenshot, cube):
             write_log(f"Cube synthesis refused: a soulstone is in the grid | category={category}")
             synthesizable = False
@@ -4786,12 +4695,10 @@ def synthesize_category(cube, category):
     return synthesized
 
 
-def run_auto_synthesis_if_inventory_full(context, stash_tabs_locked=False):
+def run_auto_synthesis_if_inventory_full(context):
     """
-    When the backpack is full, lock the protected grades, then synthesize Equipment and
-    Accessories (Lv.80~90) and Materials in the Cube, each until Auto Fill can't make a
-    full set, and switch the right panel back to PORTAL. stash_tabs_locked means the stash
-    pass just before already locked the protected items on tabs 1-4.
+    When the backpack is full, synthesize Equipment, Materials and Accessories in the Cube,
+    each until Auto Fill can't make a full set, and switch the right panel back to PORTAL.
     Returns True when anything was synthesized.
     """
     global last_empty_synthesis_at
@@ -4815,12 +4722,6 @@ def run_auto_synthesis_if_inventory_full(context, stash_tabs_locked=False):
         return False
 
     write_log(f"Inventory full; running Cube synthesis | context={context}")
-
-    if stash_tabs_locked:
-        set_protected_items_locked("backpack", backpack_grid_centers, True)
-    else:
-        set_all_protected_items_locked(True)
-
     run_started = time.time()
     by_category = {}
     synthesized = 0
@@ -4862,10 +4763,8 @@ def run_backpack_to_storage_transfer(context="blue_chest"):
         return False
 
     transferred = transfer_backpack_to_storage(template, context)
-    # A stack pass that stashed on every tab also locked the protected loot there.
-    stash_tabs_locked = STACK_STASH_AFTER_TRANSFER and transferred
 
-    if run_auto_synthesis_if_inventory_full(context, stash_tabs_locked):
+    if run_auto_synthesis_if_inventory_full(context):
         # Synthesis freed stash space; sort the stash and the backpack together into it.
         tidy_started = time.time()
         tidy_stash_after_synthesis()

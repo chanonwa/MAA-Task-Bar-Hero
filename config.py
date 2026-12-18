@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-APP_VERSION = "1.6"
+APP_VERSION = "1.7"
 _CONFIG_LOAD_MESSAGES = []
 _CONFIG_LOAD_MESSAGES_EMITTED = False
 
@@ -158,7 +158,6 @@ DEFAULT_CONFIG = {
     "act_boss_max_attempts": 1,
     "act_boss_use_all_soulstones": False,
     "auto_synthesis_enabled": False,
-    "auto_synthesis_up_to_grade": "arcana",
     "auto_synthesis_retry_minutes": 10,
     "plaguelands_enabled": False,
     "plaguelands_difficulty": "hardest",
@@ -405,18 +404,6 @@ def get_config():
 
 # Item grades, lowest first (the slot background colour shows the grade).
 ITEM_GRADES = ("common", "uncommon", "rare", "legendary", "immortal", "arcana", "beyond", "celestial")
-# Grades the Cube synthesis may go up to; items of that grade and above are locked.
-SYNTHESIS_CAP_GRADES = ITEM_GRADES[1:]
-
-
-def get_synthesis_cap_grade(value=None):
-    """The 'synthesize up to' grade from a GUI/env value or config.json (default Arcana)."""
-    if value is None:
-        value = get_config().get("auto_synthesis_up_to_grade", "arcana")
-
-    value = str(value).strip().lower()
-    return value if value in SYNTHESIS_CAP_GRADES else "arcana"
-
 
 # Plaguelands difficulty: one with the tab (Normal has none), or the hardest that has it.
 PLAGUELANDS_DIFFICULTY_CHOICES = ("hardest", "torment", "hell", "nightmare")
