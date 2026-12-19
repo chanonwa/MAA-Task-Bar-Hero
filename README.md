@@ -1,6 +1,6 @@
 # MAA TaskBar Hero
 
-A visual automation tool for the Steam game **TaskBarHero**. It reads the game screen with screenshots and template matching, then plays your farming route with normal mouse and keyboard input. It runs the route, opens chest drops, stashes loot, fights act bosses with your soulstones, and synthesizes items in the Cube when your inventory is full, then sorts your stash.
+A visual automation tool for the Steam game **TaskBarHero**. It reads the game screen with screenshots and template matching, then plays your farming route with normal mouse and keyboard input. It runs the route, opens chest drops, stashes loot, fights act bosses with your soulstones, uses your stored Shining Rifts, and synthesizes items in the Cube when your inventory is full, then sorts your stash.
 
 This is [chanonwa](https://github.com/chanonwa)'s extended version of [Marcus-Xu-04/MAA-Task-Bar-Hero](https://github.com/Marcus-Xu-04/MAA-Task-Bar-Hero), the original project by Marcus-Xu-04. It is maintained separately: changes here are not sent to the original, and updates from it are not pulled in.
 
@@ -31,6 +31,12 @@ Chests come at about the same rate wherever you farm, roughly one blue every 5 m
 Tick *Plaguelands when Contamination is over half* and pick the difficulty and Plague Intensity beside it. Every 10 minutes the bot reads Contamination on that difficulty's Plaguelands tab in the PORTAL. When it's over half, the bot sets the Plague Intensity and enters. *Hardest* is the hardest difficulty that has the tab, and *Highest* is the highest Plague Intensity you've unlocked there. If the difficulty you pick has no Plaguelands tab yet, the bot uses the hardest one that does, and a Plague Intensity above your highest uses your highest. Inside, it opens chests and stashes loot, and it saves boss runs for later. When the game sends you out at 0 Contamination, it goes back to the first stage of your farming cycle.
 
 If 15 minutes pass without a clear, it leaves and doesn't enter again until you restart the bot.
+
+## Shining Rifts
+
+On Nightmare and harder, a stage boss sometimes appears as a Shining Boss, and beating it stores a Shining Rift. The battle bar then shows a yellow lightning bolt at its left end, with the number stored above it. With *Shining Rifts* ticked (it is by default), the bot uses each one in the first seconds of a stage: it clicks the bolt, waits while the hero breaks the sealed chest in the rift, and opens the new chest that comes from it once the hero is back. It then stashes the loot like after any other chest. The stage starts over after a rift, which is why the bot enters early in a stage rather than near its boss. Rifts that drop during a Plaguelands run wait until the run ends.
+
+If clicking the bolt doesn't take the hero into the rift, the bot tries again 10 minutes later, and after 3 failed tries it leaves the rifts for you to use.
 
 ## Before you start
 

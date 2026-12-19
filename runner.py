@@ -725,12 +725,43 @@ PLAGUELANDS_MAX_INTENSITY_CLICKS = 30
 PLAGUELANDS_OUTSIDE_READS_TO_FINISH = 5
 PLAGUELANDS_CHEST_OPEN_COOLDOWN_SECONDS = 5.0
 PLAGUELANDS_TAB_RETRY_SECONDS = 10.0
+# Shining Rifts (Ver 1.4.0): a Shining Boss on Nightmare or harder leaves a rift to use later. The
+# battle bar shows a yellow bolt with "stored/max" above it at its left end, and hides it when none
+# is stored. A click sends the hero to break a sealed chest in the rift; then the game brings the
+# hero back to the stage, which starts over. So the bot enters early in a stage.
+SHINING_RIFT_ENABLED = env_flag("MAATBH_SHINING_RIFT", config_bool("shining_rift_enabled", True))
+SHINING_RIFT_BOLT_TEMPLATE_PATH = "templates/general/shining_rift_bolt.png"
+SHINING_RIFT_COUNT_SLASH_TEMPLATE_PATH = "templates/general/shining_rift_count_slash.png"
+SHINING_RIFT_CHEST_TEMPLATE_PATH = "templates/general/chest_shining_rift.png"
+# Only the bolt's own pixels (the template's non-black ones) are compared: monsters walk behind it.
+SHINING_RIFT_BOLT_THRESHOLD = 0.88
+# A rift's gold ground can pass for the bolt, so the "/" of the count above it must show too.
+SHINING_RIFT_COUNT_THRESHOLD = 0.75
+# The bolt sits right of the next-stage portal, or in its place when there is none.
+SHINING_RIFT_SEARCH_X = (250, 480)
+# Where the count's "/" may be, from the bolt's top-left; the bolt bobs a few pixels, the count doesn't.
+SHINING_RIFT_COUNT_REGION = (2, -16, 18, 2)
+# The whole "stored/max" text, from the "/" template's top-left.
+SHINING_RIFT_COUNT_TEXT_REGION = (-5, 0, 12, 10)
+SHINING_RIFT_COUNT_CHANGED_PIXELS = 6
+SHINING_RIFT_ENTER_WITHIN_SECONDS = config_non_negative_float("shining_rift_enter_within_seconds", 20)
+SHINING_RIFT_TIMEOUT_SECONDS = config_non_negative_float("shining_rift_timeout_seconds", 120)
+SHINING_RIFT_ENTRY_SECONDS = 6.0
+# Skill effects can hide the bolt for about 2 s; in the rift it stays gone.
+SHINING_RIFT_GONE_SECONDS = 3.0
+SHINING_RIFT_RETURN_SECONDS = 2.0
+SHINING_RIFT_RETRY_SECONDS = 600
+SHINING_RIFT_MAX_FAILURES = 3
+shining_rift_seen_ticks = 0
+shining_rift_next_try_at = 0
+shining_rift_failures = 0
 CHEST_BUBBLE_TEMPLATES = {
     "blue": "templates/general/chest_blue.png",
     "common": "templates/general/chest_brown.png",
     "plague_blue": PLAGUELANDS_BLUE_CHEST_TEMPLATE_PATH,
     "plague_common": PLAGUELANDS_COMMON_CHEST_TEMPLATE_PATH,
     "act_boss": ACT_BOSS_CHEST_TEMPLATE,
+    "shining_rift": SHINING_RIFT_CHEST_TEMPLATE_PATH,
 }
 CHEST_BUBBLE_MATCH_THRESHOLD = 0.8
 # A bubble's 10 queue squares, relative to its chest: two rows of five.
@@ -1528,6 +1559,7 @@ def log_recognition_profile_startup():
         f"act_boss_max_attempts={ACT_BOSS_MAX_ATTEMPTS} | "
         f"act_boss_use_all_soulstones={ACT_BOSS_USE_ALL_SOULSTONES} | "
         f"auto_synthesis_enabled={AUTO_SYNTHESIS_ENABLED} | "
+        f"shining_rift_enabled={SHINING_RIFT_ENABLED} | "
         f"non_blue_box_click_cooldown={NON_BLUE_BOX_CLICK_COOLDOWN_SECONDS:.2f}s | "
         f"recover_orphan_blue_chest_before_boss={RECOVER_ORPHAN_BLUE_CHEST_BEFORE_BOSS} | "
         f"orphan_blue_chest_confirm_cycles={ORPHAN_BLUE_CHEST_CONFIRM_CYCLES} | "
@@ -1591,6 +1623,9 @@ def get_startup_template_specs():
     add_template_spec(specs, seen_paths, "general:plaguelands_contamination", PLAGUELANDS_LABEL_TEMPLATE_PATH)
     add_template_spec(specs, seen_paths, "general:plaguelands_blue_chest", PLAGUELANDS_BLUE_CHEST_TEMPLATE_PATH)
     add_template_spec(specs, seen_paths, "general:plaguelands_common_chest", PLAGUELANDS_COMMON_CHEST_TEMPLATE_PATH)
+    add_template_spec(specs, seen_paths, "general:shining_rift_bolt", SHINING_RIFT_BOLT_TEMPLATE_PATH)
+    add_template_spec(specs, seen_paths, "general:shining_rift_count_slash", SHINING_RIFT_COUNT_SLASH_TEMPLATE_PATH)
+    add_template_spec(specs, seen_paths, "general:shining_rift_chest", SHINING_RIFT_CHEST_TEMPLATE_PATH)
     for name, path in (
         ("cube_title", CUBE_TITLE_TEMPLATE_PATH),
         ("cube_mode_synthesis", CUBE_MODE_SYNTHESIS_TEMPLATE_PATH),
@@ -2358,6 +2393,7 @@ def stats_run_start():
             "plaguelands_difficulty": PLAGUELANDS_DIFFICULTY,
             "plaguelands_intensity": PLAGUELANDS_INTENSITY,
             "plaguelands_share": PLAGUELANDS_MIN_CONTAMINATION_SHARE,
+            "shining_rift": SHINING_RIFT_ENABLED,
             "no_chest_retries": DEFAULT_NO_CHEST_RETRIES,
         },
     )
@@ -8232,6 +8268,224 @@ def run_plaguelands_tick(img, detections, clear_visible):
     return info
 
 
+def read_shining_rift(screenshot):
+    """
+    (center of the stored-rift bolt, white pixels of its "stored/max" count), or None when no
+    rift is stored: the game hides the bolt then.
+    """
+    bolt = load_template(SHINING_RIFT_BOLT_TEMPLATE_PATH)
+    slash = load_template(SHINING_RIFT_COUNT_SLASH_TEMPLATE_PATH)
+
+    if screenshot is None or bolt is None or slash is None:
+        return None
+
+    mask = cv2.merge([(bolt.max(axis=2) > 0).astype(np.uint8)] * 3)
+    height, width = bolt.shape[:2]
+    left, right = SHINING_RIFT_SEARCH_X
+    count_left, count_top, count_right, count_bottom = SHINING_RIFT_COUNT_REGION
+    text_left, text_top, text_right, text_bottom = SHINING_RIFT_COUNT_TEXT_REGION
+
+    for region_name in BATTLE_SEARCH_REGION_NAMES:
+        _x1, y1, _x2, y2 = REGIONS[region_name]
+        band = screenshot[y1:y2, left:right]
+
+        if band.shape[0] < height or band.shape[1] < width:
+            continue
+
+        result = np.nan_to_num(
+            cv2.matchTemplate(band, bolt, cv2.TM_CCORR_NORMED, mask=mask), nan=0, posinf=0, neginf=0
+        )
+        _low, score, _low_at, (x, y) = cv2.minMaxLoc(result)
+
+        if score < SHINING_RIFT_BOLT_THRESHOLD:
+            continue
+
+        x, y = left + x, y1 + y
+        count_x, count_y = x + count_left, max(0, y + count_top)
+        count = screenshot[count_y:y + count_bottom, count_x:x + count_right]
+
+        if count.shape[0] < slash.shape[0] or count.shape[1] < slash.shape[1]:
+            continue
+
+        found = np.nan_to_num(cv2.matchTemplate(count, slash, cv2.TM_CCOEFF_NORMED), nan=0, posinf=0, neginf=0)
+        _low, slash_score, _low_at, (slash_x, slash_y) = cv2.minMaxLoc(found)
+
+        if slash_score < SHINING_RIFT_COUNT_THRESHOLD:
+            continue
+
+        slash_x, slash_y = count_x + slash_x, count_y + slash_y
+        text = screenshot[slash_y + text_top:slash_y + text_bottom, slash_x + text_left:slash_x + text_right]
+        return (x + width // 2, y + height // 2), text.min(axis=2) >= 200
+
+    return None
+
+
+def find_shining_rift(screenshot):
+    found = read_shining_rift(screenshot)
+    return None if found is None else found[0]
+
+
+def shining_rift_count_changed(before, after):
+    return before.shape != after.shape or int((before != after).sum()) >= SHINING_RIFT_COUNT_CHANGED_PIXELS
+
+
+def wait_until_in_shining_rift(count_before):
+    """
+    In the rift once the bolt stays gone, or its count reads different twice in a row (a hit
+    effect crossing the count changes one read).
+    """
+    started = time.time()
+    gone_since = None
+    changed_reads = 0
+
+    while time.time() - started < SHINING_RIFT_ENTRY_SECONDS:
+        found = read_shining_rift(capture_window(GAME_HWND))
+
+        if found is None:
+            gone_since = gone_since or time.time()
+            changed_reads = 0
+
+            if time.time() - gone_since >= SHINING_RIFT_GONE_SECONDS:
+                return True
+        else:
+            gone_since = None
+            changed_reads = changed_reads + 1 if shining_rift_count_changed(count_before, found[1]) else 0
+
+            if changed_reads >= 2:
+                return True
+
+        time.sleep(0.2)
+
+    return False
+
+
+def wait_for_shining_rift_result():
+    """The sealed chest breaks with a CLEAR, then the game takes the hero back to the stage."""
+    clear_template = load_template(CLEAR_TEMPLATE_PATH)
+    started = time.time()
+    clear_seen = False
+
+    while time.time() - started < SHINING_RIFT_TIMEOUT_SECONDS:
+        try:
+            screenshot = capture_window(GAME_HWND)
+        except Exception as e:
+            write_log(f"Shining Rift watch screenshot failed | error={e}")
+            time.sleep(1.0)
+            continue
+
+        if screenshot is None:
+            time.sleep(1.0)
+            continue
+
+        clear_visible, _clear_confidence, _match_info = detect_clear_screen(screenshot, clear_template)
+
+        if clear_visible:
+            clear_seen = True
+        elif clear_seen:
+            time.sleep(SHINING_RIFT_RETURN_SECONDS)
+            return True
+
+        time.sleep(0.25)
+
+    return False
+
+
+def open_shining_rift_chest():
+    """The rift's chest queues in a bubble of its own: open it like the others, then stash."""
+    screenshot = capture_window(GAME_HWND)
+    chest = find_template_center(screenshot, SHINING_RIFT_CHEST_TEMPLATE_PATH, CHEST_BUBBLE_MATCH_THRESHOLD)
+
+    if chest is None:
+        write_log("Shining Rift chest not found after the rift; nothing to open")
+        return False
+
+    open_queued_chests(GAME_HWND, chest[0], chest[1], "shining_rift")
+    time.sleep(0.25)
+    try_move_backpack_to_storage_after_non_blue_box()
+    return True
+
+
+def enter_shining_rift():
+    """Use one stored rift. Afterwards the stage has started over, so the bot starts it over too."""
+    global bot_state, freeze_start_time, shining_rift_next_try_at, shining_rift_failures
+
+    started = time.time()
+    found = read_shining_rift(capture_window(GAME_HWND))
+
+    if found is None:
+        return False
+
+    bolt, count_before = found
+    write_log(f"Shining Rift stored; entering it | bolt=({bolt[0]}, {bolt[1]})")
+
+    if not (
+        click_window_point(GAME_HWND, bolt[0], bolt[1], label="enter_shining_rift")
+        and wait_until_in_shining_rift(count_before)
+    ):
+        shining_rift_failures += 1
+        shining_rift_next_try_at = time.time() + SHINING_RIFT_RETRY_SECONDS
+        write_log(
+            f"Shining Rift not entered: the bolt is still there | "
+            f"failures={shining_rift_failures}/{SHINING_RIFT_MAX_FAILURES} | "
+            f"next_try_in={SHINING_RIFT_RETRY_SECONDS}s"
+        )
+        picture = stats.save_picture("shining-rift-not-entered", capture_window(GAME_HWND))
+        stats_chore("shining_rift", time.time() - started, outcome="not_entered", picture=picture)
+        return False
+
+    cleared = wait_for_shining_rift_result()
+    queued = queued_chests(capture_window(GAME_HWND))
+    write_log(
+        f"Shining Rift {'cleared' if cleared else 'gave no CLEAR'} | "
+        f"seconds={time.time() - started:.0f} | queued={queued}"
+    )
+
+    if not cleared:
+        stats.save_picture("shining-rift-no-clear", capture_window(GAME_HWND))
+
+    opened = open_shining_rift_chest()
+    stats_chore(
+        "shining_rift",
+        time.time() - started,
+        outcome="cleared" if cleared else "no_clear",
+        queued=queued,
+        chest_opened=opened,
+    )
+    reset_route_detection_memory()
+    bot_state = STATE_FREEZE_AFTER_SWITCH
+    freeze_start_time = time.time()
+    write_log("Back from the Shining Rift; the stage starts over. Entering freeze window.")
+    return True
+
+
+def maybe_enter_shining_rift(img):
+    """
+    Use a stored Shining Rift in the first seconds of a stage, before its boss, so the stage
+    the rift restarts has little progress to lose. The bolt must show on two looks in a row.
+    """
+    global shining_rift_seen_ticks
+
+    if (
+        not SHINING_RIFT_ENABLED
+        or shining_rift_failures >= SHINING_RIFT_MAX_FAILURES
+        or bot_state != STATE_LOOK_FOR_BOSS
+        or state_memory.orphan_blue_chest_first_seen != 0
+        or time.time() < shining_rift_next_try_at
+        or time.time() - freeze_start_time > FREEZE_SECONDS_AFTER_SWITCH + SHINING_RIFT_ENTER_WITHIN_SECONDS
+        or find_shining_rift(img) is None
+    ):
+        shining_rift_seen_ticks = 0
+        return False
+
+    shining_rift_seen_ticks += 1
+
+    if shining_rift_seen_ticks < 2:
+        return False
+
+    shining_rift_seen_ticks = 0
+    return enter_shining_rift()
+
+
 def navigate_to_startup_route():
     """
     Enter the first planned route before normal detection is allowed.
@@ -8830,6 +9084,7 @@ def main():
                     clear_visible=clear_visible,
                 )
                 maybe_enter_plaguelands()
+                maybe_enter_shining_rift(img)
         else:
             chest_state = bot_state
             bot_info = {

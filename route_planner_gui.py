@@ -228,6 +228,9 @@ class RoutePlannerApp:
         )
         self.plaguelands_difficulty_var = tk.StringVar(value=get_plaguelands_difficulty().title())
         self.plaguelands_intensity_var = tk.StringVar(value=get_plaguelands_intensity().title())
+        self.shining_rift_var = tk.BooleanVar(
+            value=config_bool_value("shining_rift_enabled", True)
+        )
         self.same_tier_substitution_var = tk.BooleanVar(
             value=config_bool_value("same_tier_substitution_enabled", True)
         )
@@ -433,6 +436,12 @@ class RoutePlannerApp:
         self.plaguelands_intensity_menu.grid(row=0, column=3, sticky="w")
         self.update_plaguelands_options_state()
 
+        tk.Checkbutton(
+            options,
+            text="Shining Rifts (enter each one stored, then open its chest)",
+            variable=self.shining_rift_var,
+        ).grid(row=len(option_columns[0]) + 2, column=0, columnspan=2, sticky="w", padx=(0, 12), pady=2)
+
         tk.Label(
             control_frame,
             text=f"Improvement by: Chanon Wa · Build v{APP_VERSION}",
@@ -456,8 +465,8 @@ class RoutePlannerApp:
 
         # Open as narrow as the layout allows; the window may not shrink below that.
         root.update_idletasks()
-        root.minsize(root.winfo_reqwidth(), 577)
-        root.geometry(f"{root.winfo_reqwidth()}x657")
+        root.minsize(root.winfo_reqwidth(), 606)
+        root.geometry(f"{root.winfo_reqwidth()}x686")
 
         self.populate_available_levels()
         self.load_existing_plan()
@@ -755,6 +764,7 @@ class RoutePlannerApp:
         config["plaguelands_enabled"] = bool(self.plaguelands_var.get())
         config["plaguelands_difficulty"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
         config["plaguelands_intensity"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
+        config["shining_rift_enabled"] = bool(self.shining_rift_var.get())
 
         try:
             config["act_boss_max_attempts"] = max(1, int(self.boss_runs_var.get().strip()))
@@ -957,6 +967,7 @@ class RoutePlannerApp:
             env["MAATBH_PLAGUELANDS"] = "1" if self.plaguelands_var.get() else "0"
             env["MAATBH_PLAGUELANDS_DIFFICULTY"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
             env["MAATBH_PLAGUELANDS_INTENSITY"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
+            env["MAATBH_SHINING_RIFT"] = "1" if self.shining_rift_var.get() else "0"
             env["PYTHONUNBUFFERED"] = "1"
             env["PYTHONIOENCODING"] = "utf-8"
             self.write_bot_console_log(f"=== Recognition mode: {GUI_RECOGNITION_MODE} ===\n")
@@ -982,6 +993,9 @@ class RoutePlannerApp:
             self.write_bot_console_log(
                 f"=== Plaguelands difficulty: {get_plaguelands_difficulty(self.plaguelands_difficulty_var.get()).title()} | "
                 f"Plague Intensity: {get_plaguelands_intensity(self.plaguelands_intensity_var.get()).title()} ===\n"
+            )
+            self.write_bot_console_log(
+                f"=== Shining Rifts: {'on' if self.shining_rift_var.get() else 'off'} ===\n"
             )
             bot_command = (
                 [sys.executable, "--bot"]
