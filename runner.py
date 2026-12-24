@@ -112,6 +112,8 @@ from config import (
     get_base_dir,
     get_config,
     get_emergency_hotkey,
+    get_dungeon_difficulty,
+    get_dungeon_level,
     get_plaguelands_difficulty,
     get_plaguelands_intensity,
     get_effective_thresholds,
@@ -622,6 +624,23 @@ CUBE_FILL_ICON_TEMPLATE_PATHS = {
 }
 # Since Ver 1.4.0 including stash items is a toggle that shows a chest beside the bag while on.
 CUBE_INCLUDE_STASH_ON_TEMPLATE_PATH = "templates/general/cube_include_stash_on.png"
+CUBE_MODE_ALCHEMY_TEMPLATE_PATH = "templates/general/cube_mode_alchemy.png"
+# Goblin Coins (from Gold Smelter chests) are only good for Alchemy, so the bot turns them into gold
+# before they reach the stash. Alchemy converts ANY item, so only this exact picture counts: the
+# Immortal "Pure Goblin Coin" from Torment level 3. Other coin grades, and gold ingots (which have
+# other uses), don't match and are left alone.
+GOBLIN_COIN_TEMPLATE_PATH = "templates/general/goblin_coin_pure.png"
+GOBLIN_COIN_MATCH_THRESHOLD = 0.9
+GOBLIN_COIN_MAX_ROUNDS = 12
+CUBE_GRID_CELLS = 9
+# Convert asks first: "Items will be removed by alchemy that cannot be recovered. Proceed?"
+ALCHEMY_WARNING_TEXT_TEMPLATE_PATH = "templates/general/alchemy_warning_text.png"
+ALCHEMY_CONFIRM_TEMPLATE_PATH = "templates/general/alchemy_confirm.png"
+ALCHEMY_MATCH_THRESHOLD = 0.9
+# The backpack scrolls 30 px per notch and a row is 40 px: 4 notches show the next 3 rows.
+BACKPACK_PAGE_NOTCHES = 4
+BACKPACK_PAGES = 5
+goblin_coins_expected = False
 ITEM_LOCK_BADGE_TEMPLATE_PATH = "templates/general/item_lock_badge.png"
 ITEM_LOCK_BADGE_MASK_PATH = "templates/general/item_lock_badge_mask.png"
 CUBE_MATCH_THRESHOLD = 0.9
@@ -635,10 +654,13 @@ BUTTON_MATCH_THRESHOLD = 0.9
 CUBE_OFFSETS = {
     "mode_dropdown": (-58, 43),
     "mode_synthesis": (-53, 69),
+    "mode_alchemy": (-53, 95),
     "auto_fill": (-63, 266),
     "auto_fill_menu": (3, 266),
     "auto_fill_icon": (-101, 267),
     "synthesize": (72, 266),
+    # In Alchemy the same button converts the grid into gold.
+    "alchemy_convert": (72, 266),
     "return_items": (-75, 214),
     "equipment": (-51, 298),
     "materials": (-51, 325),
@@ -755,6 +777,56 @@ SHINING_RIFT_MAX_FAILURES = 3
 shining_rift_seen_ticks = 0
 shining_rift_next_try_at = 0
 shining_rift_failures = 0
+
+# Dungeons (Ver 1.4.0): the PORTAL's last tab holds Resource Sanctuary and Gold Smelter. Each entry
+# uses one Dungeon Soulstone (crafted in the Cube), so the bot looks every DUNGEON_CHECK_MINUTES and
+# runs each dungeon while its hover box says "Enter". A run lasts up to 30 s and ends in a DUNGEON
+# RESULTS window; its chests queue in bubbles of their own, and the stage the hero left starts over.
+DUNGEONS_ENABLED = env_flag("MAATBH_DUNGEONS", config_bool("dungeons_enabled", False))
+DUNGEON_DIFFICULTY = get_dungeon_difficulty(os.environ.get("MAATBH_DUNGEON_DIFFICULTY"))
+DUNGEON_LEVEL = get_dungeon_level(os.environ.get("MAATBH_DUNGEON_LEVEL"))
+DUNGEON_CHECK_MINUTES = config_non_negative_float("dungeon_check_minutes", 30)
+DUNGEON_ENTER_WITHIN_SECONDS = 20
+DUNGEON_HARDEST_ORDER = ("torment", "hell", "nightmare", "normal")
+DUNGEON_TAB_BANNER_TEMPLATE_PATH = "templates/general/dungeon_tab_banner.png"
+DUNGEON_ENTER_HINT_TEMPLATE_PATH = "templates/general/dungeon_enter_hint.png"
+DUNGEON_NO_SOULSTONE_TEMPLATE_PATH = "templates/general/dungeon_no_soulstone.png"
+DUNGEON_RESULTS_TITLE_TEMPLATE_PATH = "templates/general/dungeon_results_title.png"
+DUNGEON_RESULTS_EXIT_TEMPLATE_PATH = "templates/general/dungeon_results_exit.png"
+DUNGEON_MATCH_THRESHOLD = 0.85
+DUNGEON_HUD_MATCH_THRESHOLD = 0.9
+# Offsets from the PORTAL difficulty dropdown's center.
+DUNGEON_TAB_OFFSET_FROM_DROPDOWN = (122, 36)
+DUNGEONS = {
+    "resource": {
+        "name": "Resource Sanctuary",
+        "orb": (71, 178),
+        "number": (72, 211),
+        "down": (48, 211),
+        "up": (96, 211),
+        "hud": "templates/general/dungeon_hud_resource.png",
+        "chest": "dungeon_resource",
+    },
+    "gold": {
+        "name": "Gold Smelter",
+        "orb": (-69, 258),
+        "number": (-68, 291),
+        "down": (-92, 291),
+        "up": (-44, 291),
+        "hud": "templates/general/dungeon_hud_gold.png",
+        "chest": "dungeon_gold",
+    },
+}
+DUNGEON_ARROW_REGION = (-5, -7, 6, 8)
+DUNGEON_NUMBER_REGION = (-12, -9, 13, 10)
+DUNGEON_MAX_LEVEL_CLICKS = 5
+DUNGEON_HOVER_WAIT_SECONDS = 2.0
+DUNGEON_ENTRY_SECONDS = 6.0
+DUNGEON_RUN_TIMEOUT_SECONDS = 75.0
+DUNGEON_RESULTS_CLOSE_SECONDS = 6.0
+DUNGEON_REENTRY_SECONDS = 3.0
+DUNGEON_MAX_RUNS_EACH = 20
+dungeon_next_check_at = 0.0
 CHEST_BUBBLE_TEMPLATES = {
     "blue": "templates/general/chest_blue.png",
     "common": "templates/general/chest_brown.png",
@@ -762,8 +834,21 @@ CHEST_BUBBLE_TEMPLATES = {
     "plague_common": PLAGUELANDS_COMMON_CHEST_TEMPLATE_PATH,
     "act_boss": ACT_BOSS_CHEST_TEMPLATE,
     "shining_rift": SHINING_RIFT_CHEST_TEMPLATE_PATH,
+    "dungeon_resource": "templates/general/chest_dungeon_resource.png",
+    "dungeon_gold": "templates/general/chest_dungeon_gold.png",
 }
 CHEST_BUBBLE_MATCH_THRESHOLD = 0.8
+# The dungeon chests' bubbles look a lot like others (0.78 at most), so they need a closer match.
+CHEST_BUBBLE_KIND_THRESHOLDS = {"dungeon_resource": 0.9, "dungeon_gold": 0.9}
+# Guardrail: once all 104 backpack slots are taken, the game swaps the chest bubbles' art for an
+# "INVEN FULL" label. No chest opens then, and Stash All has nowhere to go (the backpack only
+# fills up once the stash is full too), so the bot skips both and goes straight to the Cube.
+INVENTORY_FULL_LABEL_TEMPLATE_PATH = "templates/general/inventory_full_label.png"
+INVENTORY_FULL_MATCH_THRESHOLD = 0.85
+# While the Cube can't help (it's off, or found nothing to combine), warn this often.
+INVENTORY_FULL_WARN_SECONDS = 600
+inventory_full_seen_ticks = 0
+inventory_full_warned_at = 0.0
 # A bubble's 10 queue squares, relative to its chest: two rows of five.
 CHEST_QUEUE_COLUMNS = (-12, -5, 2, 9, 16)
 CHEST_QUEUE_ROWS = (14, 20)
@@ -1560,6 +1645,8 @@ def log_recognition_profile_startup():
         f"act_boss_use_all_soulstones={ACT_BOSS_USE_ALL_SOULSTONES} | "
         f"auto_synthesis_enabled={AUTO_SYNTHESIS_ENABLED} | "
         f"shining_rift_enabled={SHINING_RIFT_ENABLED} | "
+        f"dungeons_enabled={DUNGEONS_ENABLED} | dungeon_difficulty={DUNGEON_DIFFICULTY} | "
+        f"dungeon_level={DUNGEON_LEVEL} | "
         f"non_blue_box_click_cooldown={NON_BLUE_BOX_CLICK_COOLDOWN_SECONDS:.2f}s | "
         f"recover_orphan_blue_chest_before_boss={RECOVER_ORPHAN_BLUE_CHEST_BEFORE_BOSS} | "
         f"orphan_blue_chest_confirm_cycles={ORPHAN_BLUE_CHEST_CONFIRM_CYCLES} | "
@@ -1626,6 +1713,23 @@ def get_startup_template_specs():
     add_template_spec(specs, seen_paths, "general:shining_rift_bolt", SHINING_RIFT_BOLT_TEMPLATE_PATH)
     add_template_spec(specs, seen_paths, "general:shining_rift_count_slash", SHINING_RIFT_COUNT_SLASH_TEMPLATE_PATH)
     add_template_spec(specs, seen_paths, "general:shining_rift_chest", SHINING_RIFT_CHEST_TEMPLATE_PATH)
+    add_template_spec(specs, seen_paths, "general:inventory_full_label", INVENTORY_FULL_LABEL_TEMPLATE_PATH)
+    for name, path in (
+        ("dungeon_tab_banner", DUNGEON_TAB_BANNER_TEMPLATE_PATH),
+        ("dungeon_enter_hint", DUNGEON_ENTER_HINT_TEMPLATE_PATH),
+        ("dungeon_no_soulstone", DUNGEON_NO_SOULSTONE_TEMPLATE_PATH),
+        ("dungeon_results_title", DUNGEON_RESULTS_TITLE_TEMPLATE_PATH),
+        ("dungeon_results_exit", DUNGEON_RESULTS_EXIT_TEMPLATE_PATH),
+        ("dungeon_hud_resource", DUNGEONS["resource"]["hud"]),
+        ("dungeon_hud_gold", DUNGEONS["gold"]["hud"]),
+        ("chest_dungeon_resource", CHEST_BUBBLE_TEMPLATES["dungeon_resource"]),
+        ("chest_dungeon_gold", CHEST_BUBBLE_TEMPLATES["dungeon_gold"]),
+        ("goblin_coin_pure", GOBLIN_COIN_TEMPLATE_PATH),
+        ("cube_mode_alchemy", CUBE_MODE_ALCHEMY_TEMPLATE_PATH),
+        ("alchemy_warning_text", ALCHEMY_WARNING_TEXT_TEMPLATE_PATH),
+        ("alchemy_confirm", ALCHEMY_CONFIRM_TEMPLATE_PATH),
+    ):
+        add_template_spec(specs, seen_paths, f"general:{name}", path)
     for name, path in (
         ("cube_title", CUBE_TITLE_TEMPLATE_PATH),
         ("cube_mode_synthesis", CUBE_MODE_SYNTHESIS_TEMPLATE_PATH),
@@ -1928,6 +2032,12 @@ def open_queued_chests(hwnd, local_x, local_y, chest_type):
     count the queue: right-clicking the bubble opens all chests of that type, and
     with the Rune of Opening, Space opens all chests of every type.
     """
+    global goblin_coins_expected
+
+    # Gold Smelter chests give Goblin Coins: the next stash pass looks through the whole backpack.
+    if chest_type == "dungeon_gold" or gold_chest_bubble_shown(capture_window(hwnd)):
+        goblin_coins_expected = True
+
     if HAS_RUNE_OF_OPENING:
         write_log(f"Opening all queued chests with Space (Rune of Opening) | trigger={chest_type}")
         return input_controller.press_window_key(hwnd, "space", label=f"open_all_chests_{chest_type}")
@@ -2245,7 +2355,7 @@ def queued_chests(screenshot):
         for kind, path in CHEST_BUBBLE_TEMPLATES.items():
             match = match_template(band, load_template(path))
 
-            if match["confidence"] >= CHEST_BUBBLE_MATCH_THRESHOLD:
+            if match["confidence"] >= CHEST_BUBBLE_KIND_THRESHOLDS.get(kind, CHEST_BUBBLE_MATCH_THRESHOLD):
                 found.append((match["confidence"], kind, (x1 + match["center"][0], y1 + match["center"][1])))
 
     # Bubbles share the same chest art, so one can match several templates: keep the strongest.
@@ -2394,6 +2504,9 @@ def stats_run_start():
             "plaguelands_intensity": PLAGUELANDS_INTENSITY,
             "plaguelands_share": PLAGUELANDS_MIN_CONTAMINATION_SHARE,
             "shining_rift": SHINING_RIFT_ENABLED,
+            "dungeons": DUNGEONS_ENABLED,
+            "dungeon_difficulty": DUNGEON_DIFFICULTY,
+            "dungeon_level": DUNGEON_LEVEL,
             "no_chest_retries": DEFAULT_NO_CHEST_RETRIES,
         },
     )
@@ -3413,10 +3526,17 @@ def backpack_holds_items():
     """
     True when the backpack holds an item. Stash All leaves gaps it never closes, so a top
     that looks empty is sorted (which packs items at the top) and looked at again.
+    A backpack that can't be seen at all (its HERO title covered or gone) counts as holding
+    items: Stash All on an empty backpack does nothing, but skipping it lets loot pile up.
     """
     scroll_backpack_to_top()
+    screenshot = capture_window(GAME_HWND)
 
-    if count_items(capture_window(GAME_HWND), backpack_grid_centers) > 0:
+    if not backpack_grid_centers(screenshot):
+        write_log("Backpack not visible (HERO title not found); pressing Stash All anyway")
+        return True
+
+    if count_items(screenshot, backpack_grid_centers) > 0:
         return True
 
     sort_backpack()
@@ -4731,10 +4851,19 @@ def synthesize_category(cube, category):
     return synthesized
 
 
-def run_auto_synthesis_if_inventory_full(context):
+def cube_retry_wait_seconds():
+    """Seconds left before the Cube is tried again after a run that combined nothing."""
+    if last_empty_synthesis_at is None:
+        return 0.0
+
+    return max(0.0, AUTO_SYNTHESIS_RETRY_MINUTES * 60 - (time.time() - last_empty_synthesis_at))
+
+
+def run_auto_synthesis_if_inventory_full(context, inventory_full=False):
     """
     When the backpack is full, synthesize Equipment, Materials and Accessories in the Cube,
     each until Auto Fill can't make a full set, and switch the right panel back to PORTAL.
+    With inventory_full the game has already said so (INVEN FULL), so the backpack isn't read.
     Returns True when anything was synthesized.
     """
     global last_empty_synthesis_at
@@ -4752,10 +4881,16 @@ def run_auto_synthesis_if_inventory_full(context):
             )
             return False
 
-    scroll_backpack_to_top()
+    if not inventory_full:
+        scroll_backpack_to_top()
+        screenshot = capture_window(GAME_HWND)
 
-    if not backpack_is_full(capture_window(GAME_HWND)):
-        return False
+        if not backpack_grid_centers(screenshot):
+            write_log(f"Cube synthesis check skipped: backpack not visible (HERO title not found) | context={context}")
+            return False
+
+        if not backpack_is_full(screenshot):
+            return False
 
     write_log(f"Inventory full; running Cube synthesis | context={context}")
     run_started = time.time()
@@ -4786,12 +4921,316 @@ def run_auto_synthesis_if_inventory_full(context):
     return synthesized > 0
 
 
+def find_goblin_coin_slots(screenshot):
+    """Backpack slots (of the rows shown) holding a Goblin Coin stack."""
+    template = load_template(GOBLIN_COIN_TEMPLATE_PATH)
+    found = []
+
+    for center in backpack_grid_centers(screenshot):
+        slot = crop(screenshot, (center[0] - 19, center[1] - 19, center[0] + 20, center[1] + 20))
+
+        if (
+            slot is not None
+            and slot.shape[0] >= template.shape[0]
+            and slot.shape[1] >= template.shape[1]
+            and match_template(slot, template)["confidence"] >= GOBLIN_COIN_MATCH_THRESHOLD
+        ):
+            found.append(center)
+
+    return found
+
+
+def gold_chest_bubble_shown(screenshot):
+    return screenshot is not None and find_template_center(
+        screenshot, CHEST_BUBBLE_TEMPLATES["dungeon_gold"], CHEST_BUBBLE_KIND_THRESHOLDS["dungeon_gold"]
+    ) is not None
+
+
+def show_backpack_page(page):
+    """Show backpack rows 3*page to 3*page+2 (page 0 is its top)."""
+    scroll_backpack_to_top()
+
+    if page == 0:
+        return True
+
+    centers = backpack_grid_centers(capture_window(GAME_HWND))
+
+    if not centers:
+        return False
+
+    return input_controller.wheel_at_window_point(
+        GAME_HWND, *centers[10], -BACKPACK_PAGE_NOTCHES * page, label=f"backpack_page_{page}"
+    )
+
+
+def goblin_coin_pages(all_pages):
+    """{page: [slots]} of the backpack pages that hold Goblin Coins: every page, or only the top."""
+    pages = {}
+
+    for page in range(BACKPACK_PAGES if all_pages else 1):
+        if not show_backpack_page(page):
+            break
+
+        slots = find_goblin_coin_slots(capture_window(GAME_HWND))
+
+        if slots:
+            pages[page] = slots
+
+    if all_pages:
+        scroll_backpack_to_top()
+
+    return pages
+
+
+def cube_grid_coin_cells(screenshot, cube):
+    """(grid cells holding Goblin Coins, grid cells holding anything else)."""
+    template = load_template(GOBLIN_COIN_TEMPLATE_PATH)
+    coins = others = 0
+
+    for center, grade in zip(cube_grid_centers(cube), read_cube_grid(screenshot, cube)):
+        if grade is None:
+            continue
+
+        cell = crop(screenshot, (center[0] - 19, center[1] - 19, center[0] + 20, center[1] + 20))
+
+        if (
+            cell is not None
+            and cell.shape[0] >= template.shape[0]
+            and cell.shape[1] >= template.shape[1]
+            and match_template(cell, template)["confidence"] >= GOBLIN_COIN_MATCH_THRESHOLD
+        ):
+            coins += 1
+        else:
+            others += 1
+
+    return coins, others
+
+
+def add_coin_stack_to_cube(cube, slot, cells):
+    """
+    ALT + right-click moves one coin of a stack into the next grid cell, and a click once the whole
+    stack is in takes it all back out. So click while the grid grows; when a click empties this
+    stack's cells again, put back exactly the coins it held. Returns the coin cells filled now.
+    """
+    start, added = cells, 0
+
+    while start + added < CUBE_GRID_CELLS:
+        input_controller.click_window_point_holding(
+            GAME_HWND, slot[0], slot[1], "alt", label="goblin_coin_to_cube", button="right"
+        )
+        time.sleep(0.3)
+        now = cube_grid_coin_cells(capture_window(GAME_HWND), cube)[0]
+
+        if now > start + added:
+            added = now - start
+            continue
+
+        # The stack was all in, and that click took it out again: put its coins back.
+        for _ in range(added):
+            input_controller.click_window_point_holding(
+                GAME_HWND, slot[0], slot[1], "alt", label="goblin_coin_back_to_cube", button="right"
+            )
+            time.sleep(0.3)
+
+        break
+
+    return cube_grid_coin_cells(capture_window(GAME_HWND), cube)[0]
+
+
+def convert_cube_grid_to_gold(cube):
+    """Press convert and confirm the game's warning (unless its "Don't ask again" was ticked). True once the grid is empty."""
+    cube_click(cube, "alchemy_convert")
+
+    def alchemy_warning_shown(shot):
+        return find_template_center(shot, ALCHEMY_WARNING_TEXT_TEMPLATE_PATH, ALCHEMY_MATCH_THRESHOLD) is not None
+
+    _settled, screenshot = wait_for_screen(
+        lambda shot: alchemy_warning_shown(shot) or not any(read_cube_grid(shot, cube)), 2.0
+    )
+
+    # Only that warning ("Items will be removed by alchemy that cannot be recovered.") is confirmed.
+    if screenshot is not None and alchemy_warning_shown(screenshot):
+        confirm = find_template_center(screenshot, ALCHEMY_CONFIRM_TEMPLATE_PATH, ALCHEMY_MATCH_THRESHOLD)
+
+        if confirm is not None:
+            click_window_point(GAME_HWND, *confirm, label="alchemy_warning_confirm", settle_seconds=0)
+
+    return wait_for_cube_grid(cube, grid_empty, 3.0)[0]
+
+
+def alchemize_goblin_coins(cube, pages):
+    """
+    In the open Cube: Alchemy, an empty grid, up to 9 coins in, a grid of coins only, convert;
+    again while coins are left. Returns (outcome, coins converted).
+    """
+    if not choose_cube_option(cube, CUBE_MODE_ALCHEMY_TEMPLATE_PATH, "mode_dropdown", "mode_alchemy"):
+        return "alchemy_not_selected", 0
+
+    converted = 0
+
+    for _round in range(GOBLIN_COIN_MAX_ROUNDS):
+        # Alchemy turns ANY item into gold, so nothing but the coins may be in the grid.
+        if any(read_cube_grid(capture_window(GAME_HWND), cube)):
+            cube_click(cube, "return_items")
+
+            if not wait_for_cube_grid(cube, grid_empty, 1.5)[0]:
+                return "grid_not_empty", converted
+
+        cells = 0
+
+        for page in sorted(pages):
+            show_backpack_page(page)
+
+            # A stack with coins in the grid shows a tick and no longer matches, so each is taken once.
+            for slot in find_goblin_coin_slots(capture_window(GAME_HWND)):
+                if cells >= CUBE_GRID_CELLS:
+                    break
+
+                cells = add_coin_stack_to_cube(cube, slot, cells)
+
+        scroll_backpack_to_top()
+        input_controller.rest_mouse(GAME_HWND, reason="goblin_coins_in_cube")
+        screenshot = capture_window(GAME_HWND)
+        coins, others = cube_grid_coin_cells(screenshot, cube)
+
+        if others or not coins:
+            stats.save_picture("goblin-coins-grid-check", screenshot)
+            write_log(f"Goblin Coins not converted: the grid check failed | coins={coins} | other_items={others}")
+
+            if coins or others:
+                cube_click(cube, "return_items")
+                wait_for_cube_grid(cube, grid_empty, 1.5)
+
+            return ("grid_check_failed" if others or not converted else "converted"), converted
+
+        if not convert_cube_grid_to_gold(cube):
+            stats.save_picture("goblin-coins-not-converted", capture_window(GAME_HWND))
+            return "grid_not_cleared", converted
+
+        converted += coins
+        write_log(f"Goblin Coins converted to gold | coins={coins} | total={converted}")
+
+        if coins < CUBE_GRID_CELLS:
+            break
+
+        # A full grid: there may be more.
+        pages = goblin_coin_pages(True)
+
+        if not pages:
+            break
+
+    return "converted", converted
+
+
+def convert_goblin_coins(context):
+    """
+    Goblin Coins (from Gold Smelter chests) are only good for Alchemy, so turn them into gold before
+    they reach the stash. After a Gold Smelter chest was opened every backpack page is searched;
+    otherwise only its top rows. Returns the coins converted.
+    """
+    global goblin_coins_expected
+
+    all_pages = goblin_coins_expected
+    goblin_coins_expected = False
+    pages = goblin_coin_pages(all_pages)
+
+    if not pages:
+        if all_pages:
+            write_log(f"Goblin Coins: none found in the backpack | context={context}")
+
+        return 0
+
+    started = time.time()
+    write_log(
+        f"Goblin Coins in the backpack; converting them to gold in the Cube's Alchemy | "
+        f"stacks={sum(len(slots) for slots in pages.values())} | pages={sorted(pages)} | context={context}"
+    )
+    cube = switch_right_panel("cube")
+    outcome, converted = "cube_not_opened", 0
+
+    try:
+        if cube is not None:
+            outcome, converted = alchemize_goblin_coins(cube, pages)
+    finally:
+        if cube is not None:
+            choose_cube_option(cube, CUBE_MODE_SYNTHESIS_TEMPLATE_PATH, "mode_dropdown", "mode_synthesis")
+
+        switch_right_panel("portal")
+        input_controller.rest_mouse(GAME_HWND, reason="goblin_coins_done")
+
+    write_log(f"Goblin Coins | outcome={outcome} | coins_converted={converted} | context={context}")
+    stats_chore("goblin_coins", time.time() - started, outcome=outcome, coins=converted, context=context)
+    return converted
+
+
+def inventory_full_shown(screenshot):
+    """True when a chest bubble shows the game's INVEN FULL label: every backpack slot is taken."""
+    if screenshot is None:
+        return False
+
+    try:
+        template = load_template(INVENTORY_FULL_LABEL_TEMPLATE_PATH)
+    except FileNotFoundError:
+        return False
+
+    for region_name in BATTLE_SEARCH_REGION_NAMES:
+        x1, y1, x2, y2 = REGIONS[region_name]
+        band = screenshot[y1:y2, x1:x2]
+
+        if band.shape[0] < template.shape[0] or band.shape[1] < template.shape[1]:
+            continue
+
+        if match_template(band, template)["confidence"] >= INVENTORY_FULL_MATCH_THRESHOLD:
+            return True
+
+    return False
+
+
+def cube_can_take_full_inventory():
+    return AUTO_SYNTHESIS_ENABLED and cube_retry_wait_seconds() <= 0
+
+
+def go_straight_to_cube(context):
+    """
+    The inventory is full (INVEN FULL): skip the chests and the stash pass and synthesize in
+    the Cube, then tidy so the freed space reaches the stash. True when the Cube freed space.
+    """
+    write_log(
+        f"Inventory full (INVEN FULL on the chest bubbles); skipping the chests and the stash pass, "
+        f"going straight to the Cube | context={context}"
+    )
+    started = time.time()
+    freed = run_auto_synthesis_if_inventory_full(context, inventory_full=True)
+
+    if freed:
+        tidy_started = time.time()
+        tidy_stash_after_synthesis()
+        stats_chore("tidy", time.time() - tidy_started)
+    else:
+        write_log(
+            "WARNING: inventory full and the Cube found nothing to combine; chests can't open "
+            "until space is freed in the backpack or stash"
+        )
+
+    stats.write("inventory_full", context=context, freed=freed, seconds=round(time.time() - started, 1))
+    return freed
+
+
 def run_backpack_to_storage_transfer(context="blue_chest"):
     wait_seconds = config_non_negative_float("post_blue_chest_storage_wait_seconds", 0.8)
 
     write_log(f"Starting backpack-to-storage transfer | context={context}")
     time.sleep(wait_seconds)
     stats_loot(context)
+    convert_goblin_coins(context)
+
+    # Guardrail: with the inventory full, Stash All has nowhere to go; the Cube comes first.
+    if (
+        cube_can_take_full_inventory()
+        and inventory_full_shown(capture_window(GAME_HWND))
+        and go_straight_to_cube(context)
+    ):
+        return True
 
     template = load_backpack_to_storage_template(context)
 
@@ -7167,7 +7606,11 @@ def wait_for_portal_view(hwnd, read_view, expected, timeout):
 def read_settled_difficulty(img):
     """The dropdown's difficulty, once the view under it is readable: the act ribbon, or the Plaguelands tab, which has none."""
     name, _center, confidence, _info = find_best_difficulty_anchor(img)
-    view_settled = find_act_ribbon(img)[0] is not None or plaguelands_label_center(img) is not None
+    view_settled = (
+        find_act_ribbon(img)[0] is not None
+        or plaguelands_label_center(img) is not None
+        or dungeon_tab_shown(img)
+    )
 
     if confidence < DIFFICULTY_MATCH_THRESHOLD or not view_settled:
         return None, confidence
@@ -8458,6 +8901,403 @@ def enter_shining_rift():
     return True
 
 
+def dungeon_point(dropdown, offset):
+    return dropdown[0] + offset[0], dropdown[1] + offset[1]
+
+
+def dungeon_tab_shown(screenshot):
+    return screenshot is not None and find_template_center(
+        screenshot, DUNGEON_TAB_BANNER_TEMPLATE_PATH, DUNGEON_MATCH_THRESHOLD
+    ) is not None
+
+
+def in_dungeon(screenshot):
+    """Inside a dungeon its HUD (the dungeon's icon over its tier) takes the chest bubbles' place."""
+    if screenshot is None:
+        return False
+
+    for dungeon in DUNGEONS.values():
+        template = load_template(dungeon["hud"])
+
+        for region_name in BATTLE_SEARCH_REGION_NAMES:
+            x1, y1, x2, y2 = REGIONS[region_name]
+            band = screenshot[y1:y2, x1:x2]
+
+            if (
+                band.shape[0] >= template.shape[0]
+                and band.shape[1] >= template.shape[1]
+                and match_template(band, template)["confidence"] >= DUNGEON_HUD_MATCH_THRESHOLD
+            ):
+                return True
+
+    return False
+
+
+def dungeon_results_shown(screenshot):
+    return screenshot is not None and find_template_center(
+        screenshot, DUNGEON_RESULTS_TITLE_TEMPLATE_PATH, DUNGEON_MATCH_THRESHOLD
+    ) is not None
+
+
+def open_dungeon_tab(difficulty):
+    """Show the difficulty's Dungeon tab in the PORTAL. Returns the dropdown's center, or None."""
+    if switch_right_panel("portal") is None or not select_difficulty(GAME_HWND, difficulty):
+        return None
+
+    screenshot = capture_window(GAME_HWND)
+    _name, dropdown, _confidence, _info = find_best_difficulty_anchor(screenshot)
+
+    if dropdown is None:
+        return None
+
+    if dungeon_tab_shown(screenshot):
+        return dropdown
+
+    # The first click on an inactive game window may only activate it, hence the retry.
+    for attempt in (1, 2):
+        click_window_point(
+            GAME_HWND, *dungeon_point(dropdown, DUNGEON_TAB_OFFSET_FROM_DROPDOWN),
+            label=f"dungeon_tab_{attempt}", settle_seconds=0,
+        )
+
+        if wait_for_screen(dungeon_tab_shown, 1.0)[0]:
+            return dropdown
+
+    write_log(f"Dungeon tab could not be opened | difficulty={difficulty}")
+    return None
+
+
+def dungeon_arrow_lit(screenshot, dropdown, dungeon, arrow):
+    """A level arrow is bright while the level can move that way: down greys at 1, up at the highest unlocked."""
+    x, y = dungeon_point(dropdown, DUNGEONS[dungeon][arrow])
+    left, top, right, bottom = DUNGEON_ARROW_REGION
+    hsv = cv2.cvtColor(screenshot[y + top:y + bottom, x + left:x + right], cv2.COLOR_BGR2HSV)
+    bright = cv2.inRange(hsv, PLAGUELANDS_ARROW_BRIGHT_HSV_LOWER, PLAGUELANDS_ARROW_BRIGHT_HSV_UPPER)
+    return cv2.countNonZero(bright) >= PLAGUELANDS_ARROW_MIN_BRIGHT_PIXELS
+
+
+def dungeon_level_number(screenshot, dropdown, dungeon):
+    x, y = dungeon_point(dropdown, DUNGEONS[dungeon]["number"])
+    left, top, right, bottom = DUNGEON_NUMBER_REGION
+    return cv2.cvtColor(screenshot[y + top:y + bottom, x + left:x + right], cv2.COLOR_BGR2GRAY)
+
+
+def press_dungeon_level_arrow(dropdown, dungeon, arrow, steps=DUNGEON_MAX_LEVEL_CLICKS):
+    """
+    Press a level arrow until it turns grey or the level has moved `steps` times. A step counts
+    once the number changes: the first click on an inactive window only activates it.
+    Returns the steps moved.
+    """
+    moved = 0
+
+    for _ in range(DUNGEON_MAX_LEVEL_CLICKS):
+        screenshot = capture_window(GAME_HWND)
+
+        if moved >= steps or screenshot is None or not dungeon_arrow_lit(screenshot, dropdown, dungeon, arrow):
+            break
+
+        before = dungeon_level_number(screenshot, dropdown, dungeon)
+        click_window_point(
+            GAME_HWND, *dungeon_point(dropdown, DUNGEONS[dungeon][arrow]),
+            label=f"dungeon_{dungeon}_level_{arrow}", settle_seconds=0,
+        )
+
+        def changed(shot):
+            difference = cv2.absdiff(before, dungeon_level_number(shot, dropdown, dungeon)) > 60
+            return cv2.countNonZero(difference.astype(np.uint8)) >= PLAGUELANDS_NUMBER_CHANGED_PIXELS
+
+        if wait_for_screen(changed, 1.0)[0]:
+            moved += 1
+
+    return moved
+
+
+def set_dungeon_level(dropdown, dungeon):
+    """
+    The level chosen in the GUI. The highest: press up until the arrow greys. A number: press
+    down to 1, then up to it, or to the highest unlocked below it. The game keeps a level per
+    dungeon but lowers it when another difficulty has fewer unlocked, so it is set every time.
+    """
+    name = DUNGEONS[dungeon]["name"]
+
+    if DUNGEON_LEVEL == "highest":
+        moved = press_dungeon_level_arrow(dropdown, dungeon, "up")
+        write_log(f"Dungeon level set to the highest unlocked | dungeon={name} | steps_up={moved}")
+        return "highest"
+
+    wanted = int(DUNGEON_LEVEL)
+    moved_down = press_dungeon_level_arrow(dropdown, dungeon, "down")
+    level = 1 + press_dungeon_level_arrow(dropdown, dungeon, "up", wanted - 1)
+    write_log(
+        f"Dungeon level set | dungeon={name} | wanted={wanted} | set={level} | steps_down={moved_down}"
+        + (" | the highest unlocked is lower" if level < wanted else "")
+    )
+    return level
+
+
+def read_dungeon_gate(dropdown, dungeon):
+    """
+    Hover the dungeon and read the box it opens: its last line is "Enter" while a Dungeon
+    Soulstone is held, and "Not enough Soulstones." without one. Returns "enter", "no_key",
+    or None when no box opened.
+    """
+    x, y = dungeon_point(dropdown, DUNGEONS[dungeon]["orb"])
+    _client_x, _client_y, screen_x, screen_y, _scaling = screenshot_local_to_click_coordinates(
+        GAME_HWND, x, y, label=f"dungeon_{dungeon}_hover"
+    )
+
+    if not input_controller.hover_screen_point(screen_x, screen_y, label=f"dungeon_{dungeon}_hover"):
+        return None
+
+    started = time.time()
+
+    while time.time() - started < DUNGEON_HOVER_WAIT_SECONDS:
+        time.sleep(0.2)
+        screenshot = capture_window(GAME_HWND)
+
+        if screenshot is None:
+            continue
+
+        if find_template_center(screenshot, DUNGEON_NO_SOULSTONE_TEMPLATE_PATH, DUNGEON_MATCH_THRESHOLD) is not None:
+            return "no_key"
+
+        if find_template_center(screenshot, DUNGEON_ENTER_HINT_TEMPLATE_PATH, DUNGEON_MATCH_THRESHOLD) is not None:
+            return "enter"
+
+    return None
+
+
+def close_dungeon_results():
+    """The DUNGEON RESULTS window closes by itself after about 4 s; press Exit if it stays."""
+    if wait_for_screen(lambda shot: not dungeon_results_shown(shot), DUNGEON_RESULTS_CLOSE_SECONDS)[0]:
+        return True
+
+    exit_button = find_template_center(
+        capture_window(GAME_HWND), DUNGEON_RESULTS_EXIT_TEMPLATE_PATH, DUNGEON_MATCH_THRESHOLD
+    )
+
+    if exit_button is not None:
+        click_window_point(GAME_HWND, *exit_button, label="dungeon_results_exit", settle_seconds=0)
+
+    return wait_for_screen(lambda shot: not dungeon_results_shown(shot), 3.0)[0]
+
+
+def run_dungeon(dropdown, dungeon):
+    """
+    Enter the dungeon and see it through to its results. The game may enter again by itself
+    (its automatic re-entry), so a run that starts right after the results is waited for too.
+    Returns the runs finished.
+    """
+    name = DUNGEONS[dungeon]["name"]
+    click_window_point(
+        GAME_HWND, *dungeon_point(dropdown, DUNGEONS[dungeon]["orb"]),
+        label=f"enter_dungeon_{dungeon}", settle_seconds=0,
+    )
+    # Its box would otherwise stay open over the PORTAL.
+    input_controller.rest_mouse(GAME_HWND, reason=f"entered_dungeon_{dungeon}")
+
+    if not wait_for_screen(in_dungeon, DUNGEON_ENTRY_SECONDS)[0]:
+        write_log(f"Dungeon not entered | dungeon={name}")
+        stats.save_picture("dungeon-not-entered", capture_window(GAME_HWND))
+        return 0
+
+    runs = 0
+
+    while runs < DUNGEON_MAX_RUNS_EACH:
+        started = time.time()
+
+        if not wait_for_screen(dungeon_results_shown, DUNGEON_RUN_TIMEOUT_SECONDS, interval=0.25)[0]:
+            write_log(f"Dungeon results not seen | dungeon={name} | waited={time.time() - started:.0f}s")
+            stats.save_picture("dungeon-no-results", capture_window(GAME_HWND))
+            break
+
+        runs += 1
+        write_log(f"Dungeon run finished | dungeon={name} | run={runs} | seconds={time.time() - started:.0f}")
+        close_dungeon_results()
+
+        if not wait_for_screen(in_dungeon, DUNGEON_REENTRY_SECONDS)[0]:
+            break
+
+        write_log(f"Dungeon entered again by the game | dungeon={name}")
+
+    return runs
+
+
+def open_dungeon_chests():
+    """The runs' chests queue in bubbles of their own: open them like the others."""
+    screenshot = capture_window(GAME_HWND)
+
+    for dungeon in DUNGEONS.values():
+        kind = dungeon["chest"]
+        chest = find_template_center(screenshot, CHEST_BUBBLE_TEMPLATES[kind], CHEST_BUBBLE_KIND_THRESHOLDS[kind])
+
+        if chest is None:
+            continue
+
+        open_queued_chests(GAME_HWND, chest[0], chest[1], kind)
+        time.sleep(0.25)
+
+        if HAS_RUNE_OF_OPENING:
+            # Space opened every kind at once.
+            break
+
+        screenshot = capture_window(GAME_HWND)
+
+
+def restore_portal_after_dungeons():
+    """Back to the farm route's difficulty and act in the PORTAL."""
+    route = get_current_route()
+
+    if switch_right_panel("portal") is not None and select_difficulty(GAME_HWND, route["difficulty"]):
+        click_act_tab_by_position(GAME_HWND, capture_window(GAME_HWND), route["chapter"])
+
+    input_controller.rest_mouse(GAME_HWND, reason="dungeons_done")
+
+
+def run_dungeons():
+    """
+    Look at both dungeons on the chosen difficulty and level, and run each while its box says
+    "Enter". Then open the chests they gave, stash, and put the PORTAL back on the farm route.
+    Returns the runs finished.
+    """
+    started = time.time()
+    difficulties = list(DUNGEON_HARDEST_ORDER) if DUNGEON_DIFFICULTY == "hardest" else [DUNGEON_DIFFICULTY]
+    runs, gates, levels = {}, {}, {}
+    used_difficulty = None
+
+    try:
+        for difficulty in difficulties:
+            dropdown = open_dungeon_tab(difficulty)
+
+            if dropdown is None:
+                continue
+
+            used_difficulty = difficulty
+
+            for dungeon in DUNGEONS:
+                levels[dungeon] = set_dungeon_level(dropdown, dungeon)
+                runs[dungeon] = 0
+
+                while runs[dungeon] < DUNGEON_MAX_RUNS_EACH:
+                    gate = read_dungeon_gate(dropdown, dungeon)
+
+                    if gate is None:
+                        # A hover over an inactive window opens no box; clicking the tab activates it.
+                        click_window_point(
+                            GAME_HWND, *dungeon_point(dropdown, DUNGEON_TAB_OFFSET_FROM_DROPDOWN),
+                            label="dungeon_tab_activate", settle_seconds=0,
+                        )
+                        gate = read_dungeon_gate(dropdown, dungeon)
+
+                    gates[dungeon] = gate or "unreadable"
+
+                    if gate != "enter":
+                        break
+
+                    finished = run_dungeon(dropdown, dungeon)
+
+                    if not finished:
+                        break
+
+                    runs[dungeon] += finished
+
+                input_controller.rest_mouse(GAME_HWND, reason=f"dungeon_{dungeon}_done")
+
+            break
+
+        if sum(runs.values()):
+            open_dungeon_chests()
+
+            if blue_chest_storage_enabled():
+                run_backpack_to_storage_transfer(context="dungeon")
+    finally:
+        restore_portal_after_dungeons()
+
+    write_log(
+        f"Dungeons done | difficulty={used_difficulty or 'not opened'} | levels={levels} | "
+        f"runs={runs} | soulstones={gates}"
+    )
+    stats_chore(
+        "dungeon",
+        time.time() - started,
+        difficulty=used_difficulty,
+        level_choice=DUNGEON_LEVEL,
+        runs=runs,
+        soulstones=gates,
+    )
+    return sum(runs.values())
+
+
+def maybe_run_dungeons():
+    """
+    Every DUNGEON_CHECK_MINUTES, early in a stage, look for Dungeon Soulstones and use them. A
+    run restarts the stage the hero left, so it happens before that stage's boss, like a rift.
+    """
+    global dungeon_next_check_at, bot_state, freeze_start_time
+
+    if (
+        not DUNGEONS_ENABLED
+        or bot_state != STATE_LOOK_FOR_BOSS
+        or state_memory.orphan_blue_chest_first_seen != 0
+        or time.time() < dungeon_next_check_at
+        or time.time() - freeze_start_time > FREEZE_SECONDS_AFTER_SWITCH + DUNGEON_ENTER_WITHIN_SECONDS
+    ):
+        return False
+
+    dungeon_next_check_at = time.time() + DUNGEON_CHECK_MINUTES * 60
+    write_log(f"Looking for Dungeon Soulstones | next_check_in={DUNGEON_CHECK_MINUTES:.0f}min")
+
+    if not run_dungeons():
+        return False
+
+    reset_route_detection_memory()
+    bot_state = STATE_FREEZE_AFTER_SWITCH
+    freeze_start_time = time.time()
+    write_log("Back from the dungeons; the stage starts over. Entering freeze window.")
+    return True
+
+
+def maybe_cube_full_inventory(img):
+    """
+    Guardrail: once the chest bubbles show INVEN FULL on two looks in a row, stop waiting for
+    bosses and chests and go straight to the Cube. Afterwards the stage is watched afresh, and
+    the queued chests open through the usual waiting-chest recovery.
+    """
+    global inventory_full_seen_ticks, inventory_full_warned_at, bot_state, freeze_start_time
+
+    if not inventory_full_shown(img):
+        inventory_full_seen_ticks = 0
+        return False
+
+    inventory_full_seen_ticks += 1
+
+    if inventory_full_seen_ticks < 2:
+        return False
+
+    if not cube_can_take_full_inventory():
+        if time.time() - inventory_full_warned_at >= INVENTORY_FULL_WARN_SECONDS:
+            inventory_full_warned_at = time.time()
+            reason = (
+                "Cube synthesis is off"
+                if not AUTO_SYNTHESIS_ENABLED
+                else f"the Cube found nothing to combine; next try in {cube_retry_wait_seconds():.0f}s"
+            )
+            write_log(f"WARNING: inventory full (INVEN FULL); chests can't open | {reason}")
+
+        return False
+
+    inventory_full_seen_ticks = 0
+    go_straight_to_cube("inventory_full")
+
+    if bot_state != STATE_PLAGUELANDS:
+        reset_route_detection_memory()
+        bot_state = STATE_FREEZE_AFTER_SWITCH
+        freeze_start_time = time.time()
+        write_log("Back from the Cube after a full inventory. Entering freeze window.")
+
+    return True
+
+
 def maybe_enter_shining_rift(img):
     """
     Use a stored Shining Rift in the first seconds of a stage, before its boss, so the stage
@@ -9063,7 +9903,16 @@ def main():
             startup_navigation_done
             and bot_state not in {STATE_STARTUP_NAVIGATION, STATE_NAVIGATION_FAILED}
         ):
-            if bot_state == STATE_PLAGUELANDS:
+            if maybe_cube_full_inventory(img):
+                chest_state = bot_state
+                bot_info = {
+                    "state": bot_state,
+                    "boss_visible": False,
+                    "blue_chest_visible": False,
+                    "blue_log_visible": False,
+                    "message": "Inventory full: went straight to the Cube",
+                }
+            elif bot_state == STATE_PLAGUELANDS:
                 chest_state = bot_state
                 bot_info = run_plaguelands_tick(img, detections, clear_visible)
             else:
@@ -9085,6 +9934,7 @@ def main():
                 )
                 maybe_enter_plaguelands()
                 maybe_enter_shining_rift(img)
+                maybe_run_dungeons()
         else:
             chest_state = bot_state
             bot_info = {

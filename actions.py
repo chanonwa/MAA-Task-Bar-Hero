@@ -91,6 +91,8 @@ class InputController:
         self.mouse_parking_fallback_static_y = mouse_parking_fallback_static_y
         self.find_rest_point_in_image = find_rest_point_in_image
         self.rest_point_cache = None
+        # Where the HERO title was last seen, kept for as long as the window stays put.
+        self.last_rest_point = None
         self.coordinate_scaling_status = None
 
     def click(self, screen_x, screen_y):
@@ -411,6 +413,18 @@ class InputController:
 
         if point is None:
             self.rest_point_cache = None
+            last = self.last_rest_point
+
+            # The tooltip of the item under the cursor can cover the title, and the game keeps
+            # it open until the cursor moves onto its UI. The panel hasn't moved, so rest where
+            # the title was: that closes the tooltip.
+            if last is not None and last["window_rect"] == window_rect:
+                self.write_log(
+                    f"Mouse rest point covered | confidence={confidence:.2f} | "
+                    f"resting at its last place {last['point']}"
+                )
+                return last["point"]
+
             self.write_log(f"Mouse rest point not visible | confidence={confidence:.2f}")
             return None
 
@@ -419,6 +433,7 @@ class InputController:
             "point": point,
             "found_at": time.time(),
         }
+        self.last_rest_point = {"window_rect": window_rect, "point": point}
         self.write_log(f"Mouse rest point found | local={point} | confidence={confidence:.2f}")
         return point
 
@@ -767,6 +782,21 @@ class InputController:
 
         time.sleep(self.mouse_parking_wait_seconds)
         return True
+
+    def click_window_point_holding(self, hwnd, local_x, local_y, key, label="", button="left"):
+        """Click with a key held down (ALT + right-click sends an item to the Cube); the key is always let go."""
+        self.focus_window(hwnd)
+
+        try:
+            pyautogui.keyDown(key)
+        except Exception as e:
+            self.write_log(f"Key hold failed safely | label={label} | key={key} | reason={e}")
+            return False
+
+        try:
+            return self.click_window_point(hwnd, local_x, local_y, label=label, button=button, settle_seconds=0)
+        finally:
+            pyautogui.keyUp(key)
 
     def press_window_key(self, hwnd, key, label=""):
         """

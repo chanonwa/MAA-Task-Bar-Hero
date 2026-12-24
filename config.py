@@ -168,6 +168,10 @@ DEFAULT_CONFIG = {
     "shining_rift_enabled": True,
     "shining_rift_enter_within_seconds": 20,
     "shining_rift_timeout_seconds": 120,
+    "dungeons_enabled": False,
+    "dungeon_difficulty": "hardest",
+    "dungeon_level": "highest",
+    "dungeon_check_minutes": 30,
     "non_blue_box_click_cooldown_seconds": 1.0,
     "recover_orphan_blue_chest_before_boss": True,
     "orphan_blue_chest_confirm_cycles": 2,
@@ -430,6 +434,30 @@ def get_plaguelands_intensity(value=None):
 
     value = str(value).strip().lower()
     return value if value in PLAGUELANDS_INTENSITY_CHOICES else "highest"
+
+
+# Dungeon difficulty: one of the four (every difficulty has both dungeons), or the hardest.
+DUNGEON_DIFFICULTY_CHOICES = ("hardest", "torment", "hell", "nightmare", "normal")
+# Dungeon level (the game's Tier, 1-3 on each difficulty), or the highest unlocked.
+DUNGEON_LEVEL_CHOICES = ("highest", "1", "2", "3")
+
+
+def get_dungeon_difficulty(value=None):
+    """The dungeon difficulty from a GUI/env value or config.json (default the hardest)."""
+    if value is None:
+        value = get_config().get("dungeon_difficulty", "hardest")
+
+    value = str(value).strip().lower()
+    return value if value in DUNGEON_DIFFICULTY_CHOICES else "hardest"
+
+
+def get_dungeon_level(value=None):
+    """The dungeon level from a GUI/env value or config.json (default the highest unlocked)."""
+    if value is None:
+        value = get_config().get("dungeon_level", "highest")
+
+    value = str(value).strip().lower()
+    return value if value in DUNGEON_LEVEL_CHOICES else "highest"
 
 
 # Emergency stop hotkey modifiers: name -> (RegisterHotKey flag, virtual-key codes).

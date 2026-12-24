@@ -24,10 +24,14 @@ from config import (
     CONFIG_FILE_NAME,
     EMERGENCY_HOTKEY_MODIFIERS,
     EMERGENCY_STOP_EXIT_CODE,
+    DUNGEON_DIFFICULTY_CHOICES,
+    DUNGEON_LEVEL_CHOICES,
     PLAGUELANDS_DIFFICULTY_CHOICES,
     PLAGUELANDS_INTENSITY_CHOICES,
     get_base_dir,
     get_config,
+    get_dungeon_difficulty,
+    get_dungeon_level,
     get_emergency_hotkey,
     get_plaguelands_difficulty,
     get_plaguelands_intensity,
@@ -231,6 +235,11 @@ class RoutePlannerApp:
         self.shining_rift_var = tk.BooleanVar(
             value=config_bool_value("shining_rift_enabled", True)
         )
+        self.dungeons_var = tk.BooleanVar(
+            value=config_bool_value("dungeons_enabled", False)
+        )
+        self.dungeon_difficulty_var = tk.StringVar(value=get_dungeon_difficulty().title())
+        self.dungeon_level_var = tk.StringVar(value=get_dungeon_level().title())
         self.same_tier_substitution_var = tk.BooleanVar(
             value=config_bool_value("same_tier_substitution_enabled", True)
         )
@@ -442,6 +451,34 @@ class RoutePlannerApp:
             variable=self.shining_rift_var,
         ).grid(row=len(option_columns[0]) + 2, column=0, columnspan=2, sticky="w", padx=(0, 12), pady=2)
 
+        # Dungeons, with the difficulty and level to run them on.
+        tk.Checkbutton(
+            options,
+            text="Dungeons (use your Dungeon Soulstones)",
+            variable=self.dungeons_var,
+            command=self.update_dungeon_options_state,
+        ).grid(row=len(option_columns[0]) + 3, column=0, sticky="w", padx=(0, 12), pady=2)
+
+        dungeon_options = tk.Frame(options)
+        dungeon_options.grid(row=len(option_columns[0]) + 3, column=1, sticky="w", pady=2)
+        tk.Label(dungeon_options, text="Difficulty:").grid(row=0, column=0, sticky="w", padx=(4, 2))
+        self.dungeon_difficulty_menu = tk.OptionMenu(
+            dungeon_options,
+            self.dungeon_difficulty_var,
+            *[choice.title() for choice in DUNGEON_DIFFICULTY_CHOICES],
+        )
+        self.dungeon_difficulty_menu.configure(width=9, padx=2, pady=0, highlightthickness=0)
+        self.dungeon_difficulty_menu.grid(row=0, column=1, sticky="w")
+        tk.Label(dungeon_options, text="Level:").grid(row=0, column=2, sticky="w", padx=(6, 2))
+        self.dungeon_level_menu = tk.OptionMenu(
+            dungeon_options,
+            self.dungeon_level_var,
+            *[choice.title() for choice in DUNGEON_LEVEL_CHOICES],
+        )
+        self.dungeon_level_menu.configure(width=7, padx=2, pady=0, highlightthickness=0)
+        self.dungeon_level_menu.grid(row=0, column=3, sticky="w")
+        self.update_dungeon_options_state()
+
         tk.Label(
             control_frame,
             text=f"Improvement by: Chanon Wa · Build v{APP_VERSION}",
@@ -465,8 +502,8 @@ class RoutePlannerApp:
 
         # Open as narrow as the layout allows; the window may not shrink below that.
         root.update_idletasks()
-        root.minsize(root.winfo_reqwidth(), 606)
-        root.geometry(f"{root.winfo_reqwidth()}x686")
+        root.minsize(root.winfo_reqwidth(), 635)
+        root.geometry(f"{root.winfo_reqwidth()}x715")
 
         self.populate_available_levels()
         self.load_existing_plan()
@@ -714,6 +751,12 @@ class RoutePlannerApp:
             self.cleanup_after_clean_stop(process_exit_code=None, closing=False)
             self.status_var.set("Emergency stop executed: bot stopped.")
 
+    def update_dungeon_options_state(self):
+        # The difficulty and level only matter while Dungeons is on.
+        state = "normal" if self.dungeons_var.get() else "disabled"
+        self.dungeon_difficulty_menu.configure(state=state)
+        self.dungeon_level_menu.configure(state=state)
+
     def update_plaguelands_options_state(self):
         # The difficulty and Plague Intensity only matter while Plaguelands is on.
         state = "normal" if self.plaguelands_var.get() else "disabled"
@@ -765,6 +808,9 @@ class RoutePlannerApp:
         config["plaguelands_difficulty"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
         config["plaguelands_intensity"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
         config["shining_rift_enabled"] = bool(self.shining_rift_var.get())
+        config["dungeons_enabled"] = bool(self.dungeons_var.get())
+        config["dungeon_difficulty"] = get_dungeon_difficulty(self.dungeon_difficulty_var.get())
+        config["dungeon_level"] = get_dungeon_level(self.dungeon_level_var.get())
 
         try:
             config["act_boss_max_attempts"] = max(1, int(self.boss_runs_var.get().strip()))
@@ -968,6 +1014,9 @@ class RoutePlannerApp:
             env["MAATBH_PLAGUELANDS_DIFFICULTY"] = get_plaguelands_difficulty(self.plaguelands_difficulty_var.get())
             env["MAATBH_PLAGUELANDS_INTENSITY"] = get_plaguelands_intensity(self.plaguelands_intensity_var.get())
             env["MAATBH_SHINING_RIFT"] = "1" if self.shining_rift_var.get() else "0"
+            env["MAATBH_DUNGEONS"] = "1" if self.dungeons_var.get() else "0"
+            env["MAATBH_DUNGEON_DIFFICULTY"] = get_dungeon_difficulty(self.dungeon_difficulty_var.get())
+            env["MAATBH_DUNGEON_LEVEL"] = get_dungeon_level(self.dungeon_level_var.get())
             env["PYTHONUNBUFFERED"] = "1"
             env["PYTHONIOENCODING"] = "utf-8"
             self.write_bot_console_log(f"=== Recognition mode: {GUI_RECOGNITION_MODE} ===\n")
@@ -996,6 +1045,11 @@ class RoutePlannerApp:
             )
             self.write_bot_console_log(
                 f"=== Shining Rifts: {'on' if self.shining_rift_var.get() else 'off'} ===\n"
+            )
+            self.write_bot_console_log(
+                f"=== Dungeons: {'on' if self.dungeons_var.get() else 'off'} | "
+                f"difficulty: {get_dungeon_difficulty(self.dungeon_difficulty_var.get()).title()} | "
+                f"level: {get_dungeon_level(self.dungeon_level_var.get()).title()} ===\n"
             )
             bot_command = (
                 [sys.executable, "--bot"]

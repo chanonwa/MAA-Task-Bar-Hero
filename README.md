@@ -38,6 +38,10 @@ On Nightmare and harder, a stage boss sometimes appears as a Shining Boss, and b
 
 If clicking the bolt doesn't take the hero into the rift, the bot tries again 10 minutes later, and after 3 failed tries it leaves the rifts for you to use.
 
+## Dungeons
+
+The PORTAL's last tab (purple) holds two dungeons, Resource Sanctuary and Gold Smelter. Each entry uses one Dungeon Soulstone, which you craft in the Cube. With *Dungeons* ticked (it is off by default), the bot looks at the tab when it starts and then every 30 minutes, early in a stage. It picks the difficulty and level set beside the tick (by default the hardest difficulty and the highest level unlocked there), hovers each dungeon, and enters it while the box says *Enter*; *Not enough Soulstones.* means there is none. A run lasts up to 30 seconds and ends with a DUNGEON RESULTS window, which closes by itself (the bot presses *Exit* if it doesn't). Afterwards the bot opens the chests the runs gave, stashes the loot, and puts the PORTAL back on your farm stage. Gold Smelter's chests give Goblin Coins, which are only good for Alchemy, so the bot turns them into gold in the Cube before stashing: it switches the Cube to Alchemy, puts in only the coin stacks (ALT + right-click), checks the grid holds nothing else, converts, confirms the game's warning, and switches the Cube back to Synthesis. It never uses Auto Fill there, because Alchemy turns any item into gold. For now it knows the Pure Goblin Coin from Torment level 3; other coin grades and gold ingots are left alone. Like a rift, a dungeon run makes the stage you left start over. Dungeons wait while a Plaguelands run is on.
+
 ## Before you start
 
 * Set the game language to **English** and the game zoom to **1x / 100%**. The bot is set up for the game's Ver 1.4.0 screens (December 2026).
@@ -54,7 +58,7 @@ If clicking the bolt doesn't take the hero into the rift, the bot tries again 10
 
 **The bot can't find a stage.** Check the zoom is 1x and the PORTAL window is open. A stage marked `[Unavailable]` is missing its template in `templates/levels/`.
 
-**Cube synthesis doesn't run.** It runs only when the backpack's 21 visible slots are still full after stashing and *Cube synthesis when the inventory is full* is ticked. After a run that combined nothing, it waits 10 minutes before trying again. It presses the game's Auto Fill for Equipment, Materials and Accessories, so the Cube's own settings decide what gets combined: the level range and its Lv toggle, and the grades ticked in the Auto Fill settings (the gear button). The bot doesn't lock or unlock items. The game leaves locked items and soulstones out of Auto Fill, so lock anything you want to keep with ALT + left click.
+**Cube synthesis doesn't run.** It runs only when *Cube synthesis when the inventory is full* is ticked: after stashing, when the backpack's 21 visible slots are still full, and straight away when the chest bubbles show the game's INVEN FULL label. With the inventory full no chest opens and stashing has nowhere to go, so the bot skips both, synthesizes, then sorts the stash. If the Cube finds nothing to combine, the log warns that chests can't open until you free space. After a run that combined nothing, it waits 10 minutes before trying again. It presses the game's Auto Fill for Equipment, Materials and Accessories, so the Cube's own settings decide what gets combined: the level range and its Lv toggle, and the grades ticked in the Auto Fill settings (the gear button). The bot doesn't lock or unlock items. The game leaves locked items and soulstones out of Auto Fill, so lock anything you want to keep with ALT + left click.
 
 **The stash order changed after a synthesis.** That's the bot sorting it: it takes everything into the backpack, sorts it, and stashes it back from tab 1, so the best grades end up first.
 
